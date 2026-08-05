@@ -1,0 +1,182 @@
+import os
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pytest
+
+from us_macd_webapp import load_smtp_config_from_env, send_email_report
+from us_macd_analyzer import SmtpConfig
+
+
+def test_email_missing_credentials_raises() -> None:
+    env = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "REPORT_EMAIL_TO": "recipient@example.com",
+    }
+
+    with patch.dict(os.environ, env, clear=True):
+        with pytest.raises(ValueError, match="SMTP_USER and SMTP_PASSWORD must be configured"):
+            load_smtp_config_from_env()
+
+
+def test_send_email_report_sends_message_and_attaches_chart(tmp_path: Path) -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=587,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient1@example.com", "recipient2@example.com"],
+    )
+    results = [
+        {"ticker": "AAPL", "signal": "buy", "summary": "MACD bullish"},
+        {"ticker": "MSFT", "signal": "sell", "summary": "Negative divergence"},
+    ]
+    chart_file = tmp_path / "report.png"
+    chart_file.write_bytes(b"PNGDATA")
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp) as smtp_constructor:
+        send_email_report(results, "run-123", smtp_config, chart_paths=[str(chart_file)])
+
+    smtp_constructor.assert_called_once_with("smtp.example.com", 587, timeout=30)
+    mock_server.starttls.assert_called_once()
+    mock_server.login.assert_called_once_with("sender@example.com", "secret")
+    mock_server.send_message.assert_called_once()
+
+    sent_message = mock_server.send_message.call_args.args[0]
+    # Subject leads with the day's signal count so it is readable from a phone
+    # notification without opening the message.
+    assert sent_message["Subject"].startswith("US MACD Report ")
+    assert "no signals" in sent_message["Subject"]
+    assert sent_message["From"] == "sender@example.com"
+    assert sent_message["To"] == "recipient1@example.com, recipient2@example.com"
+    assert sent_message.get_body(preferencelist=("html",)) is not None
+    assert any(part.get_filename() == "report.png" for part in sent_message.iter_attachments())
+
+
+def test_send_email_report_attaches_all_charts_as_pdf(tmp_path: Path) -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=587,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient@example.com"],
+    )
+    results = [
+        {"ticker": "AAPL", "signal": "buy", "summary": "MACD bullish"},
+        {"ticker": "MSFT", "signal": "sell", "summary": "Negative divergence"},
+    ]
+    chart_file_1 = tmp_path / "report-aapl.png"
+    chart_file_2 = tmp_path / "report-msft.png"
+
+    fig = plt.figure()
+    plt.plot([1, 2, 3], [1, 4, 9])
+    fig.savefig(chart_file_1)
+    plt.close(fig)
+
+    fig = plt.figure()
+    plt.plot([1, 2, 3], [9, 4, 1])
+    fig.savefig(chart_file_2)
+    plt.close(fig)
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        send_email_report(
+            results,
+            "run-123",
+            smtp_config,
+            chart_paths=[str(chart_file_1), str(chart_file_2)],
+        )
+
+    sent_message = mock_server.send_message.call_args.args[0]
+    attachments = list(sent_message.iter_attachments())
+    assert len(attachments) == 1
+    assert attachments[0].get_filename() == "macd-report-run-123.pdf"
+    html = sent_message.get_body(preferencelist=("html",)).get_content()
+    assert "macd-report-run-123.pdf" in html
+
+
+def test_send_email_report_uses_buy_sell_signals_if_no_precomputed_signal_keys(tmp_path: Path) -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=587,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient@example.com"],
+    )
+    results = [
+        {
+            "ticker": "AAPL",
+            "buy_signal": {"trigger_type": "ma_cross"},
+            "sell_signals": [],
+        },
+        {
+            "ticker": "MSFT",
+            "buy_signal": None,
+            "sell_signals": [{"trigger_type": "macd_dead_cross"}],
+        },
+    ]
+    chart_file = tmp_path / "report.png"
+    chart_file.write_bytes(b"PNGDATA")
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        send_email_report(results, "run-123", smtp_config, chart_paths=[str(chart_file)])
+
+    sent_message = mock_server.send_message.call_args.args[0]
+    html = sent_message.get_body(preferencelist=("html",)).get_content()
+    assert "AAPL" in html
+    assert "buy" in html
+    assert "ma_cross" in html
+    assert "MSFT" in html
+    assert "sell" in html
+    assert "macd_dead_cross" in html
+
+
+def test_send_email_report_ignores_prereq_failed_buy_signals(tmp_path: Path) -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=587,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient@example.com"],
+    )
+    results = [
+        {
+            "ticker": "AAPL",
+            "buy_signal": {"trigger_type": "prereq_failed", "prerequisites_met": False},
+            "sell_signals": [],
+        },
+    ]
+    chart_file = tmp_path / "report.png"
+    chart_file.write_bytes(b"PNGDATA")
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        send_email_report(results, "run-123", smtp_config, chart_paths=[str(chart_file)])
+
+    sent_message = mock_server.send_message.call_args.args[0]
+    html = sent_message.get_body(preferencelist=("html",)).get_content()
+    assert "AAPL" in html
+    # A prereq_failed buy signal must not be presented as a signal: the ticker
+    # still appears, but with no trigger and a zero buy count.
+    assert "prereq_failed" not in html
+    assert "Buy signals" in html
+    assert "signal: -" in html
+

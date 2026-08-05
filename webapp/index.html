@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>US Stock MACD Analyzer</title>
+  <style>
+    body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif; max-width: 960px; margin: 0 auto; padding: 1rem; color: #111827; background: #f3f4f6; }
+    h1 { color: #0f172a; margin-bottom: 0.25rem; }
+    #market-status { font-size: 0.95rem; color: #475569; margin-bottom: 1.25rem; }
+    form { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08); }
+    label { display: block; margin-top: 1rem; font-weight: 700; color: #0f172a; }
+    textarea, input, select { width: 100%; padding: 0.75rem 0.9rem; margin-top: 0.45rem; border: 1px solid #cbd5e1; border-radius: 0.75rem; font-size: 1rem; background: #f8fafc; color: #0f172a; }
+    textarea { min-height: 140px; font-family: inherit; resize: vertical; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+    button { margin-top: 1.25rem; padding: 0.95rem 1.2rem; border: none; border-radius: 0.75rem; background: #2563eb; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease; }
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { background: #93c5fd; cursor: not-allowed; }
+    #message { margin-top: 1rem; font-size: 0.95rem; }
+    #results { margin-top: 1.75rem; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.2rem; margin-top: 1.2rem; box-shadow: 0 10px 20px rgba(15, 23, 42, 0.04); }
+    .card h2 { margin: 0 0 0.55rem 0; font-size: 1.18rem; }
+    .meta { font-size: 0.95rem; color: #475569; margin-bottom: 0.8rem; }
+    .badges { margin-bottom: 0.8rem; }
+    .badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem; border-radius: 999px; color: #0f172a; font-size: 0.78rem; font-weight: 600; margin-right: 0.4rem; margin-bottom: 0.35rem; }
+    .badge.info { background: #dbeafe; color: #1d4ed8; }
+    .badge.success { background: #d1fae5; color: #166534; }
+    .badge.warning { background: #fef3c7; color: #92400e; }
+    .badge.error { background: #fee2e2; color: #991b1b; }
+    .summary-list, .signal-list { list-style: none; padding-left: 0; margin-top: 0.75rem; }
+    .summary-list li, .signal-list li { margin-bottom: 0.45rem; line-height: 1.55; }
+    .signal-list li { padding-left: 0.75rem; position: relative; }
+    .signal-list li::before { content: '•'; position: absolute; left: 0; color: #2563eb; }
+    .chart-wrapper { margin-top: 1rem; display: flex; justify-content: center; }
+    .chart-wrapper img { max-width: 100%; border-radius: 1rem; display: block; }
+  </style>
+</head>
+<body>
+  <h1>US Stock MACD Analyzer</h1>
+  <div id="market-status">Market status: loading…</div>
+
+  <form id="analysis-form">
+    <label for="codes-text">Tickers</label>
+    <textarea id="codes-text" name="codes_text" placeholder="AAPL\nMSFT\nTSLA" required></textarea>
+
+    <div class="grid">
+      <div>
+        <label for="period">Period (minutes)</label>
+        <input id="period" name="period" type="number" min="1" value="300" />
+      </div>
+      <div>
+        <label for="lookback">Lookback (bars)</label>
+        <input id="lookback" name="lookback" type="number" min="1" value="60" />
+      </div>
+      <div>
+        <label for="order">Order</label>
+        <select id="order" name="order">
+          <option value="desc">Descending score</option>
+          <option value="asc">Ascending score</option>
+        </select>
+      </div>
+      <div>
+        <label for="fast">Fast EMA</label>
+        <input id="fast" name="fast" type="number" min="1" value="12" />
+      </div>
+      <div>
+        <label for="slow">Slow EMA</label>
+        <input id="slow" name="slow" type="number" min="1" value="26" />
+      </div>
+      <div>
+        <label for="signal">Signal EMA</label>
+        <input id="signal" name="signal" type="number" min="1" value="9" />
+      </div>
+    </div>
+
+    <button id="submit-button" type="submit">Run Analysis</button>
+    <div id="message" role="status"></div>
+  </form>
+
+  <section id="results"></section>
+
+  <script>
+    const submitButton = document.getElementById('submit-button');
+
+    function setMessage(text, isError = false) {
+      const message = document.getElementById('message');
+      message.textContent = text;
+      message.style.color = isError ? '#991b1b' : '#166534';
+    }
+
+    function setLoading(isLoading) {
+      submitButton.disabled = isLoading;
+      submitButton.textContent = isLoading ? 'Running analysis…' : 'Run Analysis';
+    }
+
+    function formatSignalList(signals) {
+      if (!signals || signals.length === 0) {
+        return '<p>No triggered signals.</p>';
+      }
+      return '<ul class="signal-list">' + signals.map(signal => {
+        const label = signal.trigger_type ? `<strong>${signal.trigger_type}</strong>` : 'Signal';
+        const details = [
+          signal.entry_bar !== undefined ? `entry: ${signal.entry_bar}` : '',
+          signal.exit_bar !== undefined ? `exit: ${signal.exit_bar}` : '',
+          signal.reason || '',
+        ].filter(Boolean).join(' · ');
+        return `<li>${label}${details ? ` — ${details}` : ''}</li>`;
+      }).join('') + '</ul>';
+    }
+
+    function renderResult(result) {
+      const badges = [];
+      if (result.error) badges.push(`<span class="badge error">Error</span>`);
+      if (result.earnings_warning) badges.push('<span class="badge warning">Earnings warning</span>');
+      if (result.has_bullish_divergence) badges.push('<span class="badge success">Bullish divergence</span>');
+      if (result.has_bearish_divergence) badges.push('<span class="badge info">Bearish divergence</span>');
+
+      const skills = result.skills || {};
+      const skillItems = [
+        `Composite score: ${skills.composite_score ?? 'N/A'}`,
+        `Signal label: ${skills.signal_label ?? 'N/A'}`,
+        `Relative volume: ${skills.relative_volume ?? 'N/A'}`,
+        `Skill 1: ${skills.skill_1 ?? 'N/A'}`,
+        `Skill 2: ${skills.skill_2 ?? 'N/A'}`,
+        `Skill 3: ${skills.skill_3 ?? 'N/A'}`,
+        `Skill 4: ${skills.skill_4 ?? 'N/A'}`,
+        `Skill 5: ${skills.skill_5 ?? 'N/A'}`,
+        `Skill 6: ${skills.skill_6 ?? 'N/A'}`,
+      ].map(item => `<li>${item}</li>`).join('');
+
+      const chartBlock = result.chart_url ? `
+        <div class="chart-wrapper">
+          <img src="${result.chart_url}" alt="Chart for ${result.ticker}" />
+        </div>
+      ` : '<p>No chart available.</p>';
+
+      return `
+        <article class="card">
+          <h2>${result.ticker}${result.name ? ' — ' + result.name : ''}</h2>
+          <div class="badges">${badges.join(' ')}</div>
+          <div class="meta">${result.error ? 'One or more errors occurred during analysis.' : 'Analysis completed.'}</div>
+          <div><strong>Primary buy signal:</strong> ${result.buy_signal ? result.buy_signal.trigger_type : 'None'}</div>
+          <div><strong>Sell signals:</strong> ${result.sell_signals?.length ?? 0}</div>
+          <div style="margin-top: 0.75rem;"><strong>Triggered buy signals</strong></div>
+          ${formatSignalList(result.buy_signal ? [result.buy_signal] : [])}
+          <div style="margin-top: 0.75rem;"><strong>Triggered sell signals</strong></div>
+          ${formatSignalList(result.sell_signals)}
+          <div style="margin-top: 0.75rem;"><strong>Skill and score summary</strong></div>
+          <ul class="summary-list">${skillItems}</ul>
+          ${chartBlock}
+        </article>
+      `;
+    }
+
+    function renderResults(data) {
+      const results = data.results || [];
+      const resultsContainer = document.getElementById('results');
+      resultsContainer.innerHTML = `
+        <section class="card">
+          <h2>Run summary</h2>
+          <div class="meta">Run ID: ${data.run_id}</div>
+          <ul class="summary-list">
+            <li>Tickers analyzed: ${data.summary?.ticker_count ?? 0}</li>
+            <li>Bullish divergence count: ${data.summary?.bullish_divergence_count ?? 0}</li>
+            <li>Bearish divergence count: ${data.summary?.bearish_divergence_count ?? 0}</li>
+            <li>Triggered buy signals: ${data.triggered_buy_signals?.length ?? 0}</li>
+            <li>Triggered sell signals: ${data.triggered_sell_signals?.length ?? 0}</li>
+          </ul>
+        </section>
+      ` + results.map(renderResult).join('');
+    }
+
+    function loadMarketStatus() {
+      fetch('/api/health')
+        .then(r => r.json())
+        .then(data => {
+          document.getElementById('market-status').textContent = 'Market status: ' + (data.market_status || data.status);
+        })
+        .catch(() => {
+          document.getElementById('market-status').textContent = 'Market status: unavailable';
+        });
+    }
+
+    function loadDefaultTickers() {
+      fetch('/api/default-tickers')
+        .then(r => r.json())
+        .then(data => {
+          const textarea = document.getElementById('codes-text');
+          if (textarea && !textarea.value.trim()) {
+            textarea.value = data.trim();
+          }
+        })
+        .catch(() => {});
+    }
+
+    document.getElementById('analysis-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      setMessage('Running analysis...', false);
+      setLoading(true);
+      const form = event.currentTarget;
+
+      const payload = {
+        codes_text: form.codes_text.value,
+        period: Number(form.period.value),
+        lookback: Number(form.lookback.value),
+        order: form.order.value,
+        fast: Number(form.fast.value),
+        slow: Number(form.slow.value),
+        signal: Number(form.signal.value),
+      };
+
+      fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then(response => {
+          if (!response.ok) {
+            return response.json().then(body => Promise.reject(body));
+          }
+          return response.json();
+        })
+        .then(data => {
+          setMessage('Analysis completed successfully.');
+          renderResults(data);
+        })
+        .catch(error => {
+          const message = error && error.error ? error.error : 'Analysis failed. Please try again.';
+          setMessage(message, true);
+        })
+        .finally(() => setLoading(false));
+    });
+
+    window.addEventListener('DOMContentLoaded', function() {
+      loadMarketStatus();
+      loadDefaultTickers();
+    });
+  </script>
+</body>
+</html>

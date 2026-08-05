@@ -1,0 +1,34 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyclass
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Packaging
+*.egg-info/
+.dist-info/
+*.egg
+
+# Test artifacts
+.pytest_cache/
+.hypothesis/
+
+# Logs
+*.log
+
+# Local environment files
+.env
+
+# Generated output
+web_runs/
+
+# Editor files
+.vscode/
+.idea/

@@ -1,0 +1,23 @@
+# US Stock MACD Analyzer — Default Ticker List
+# Format: TICKER<TAB>Full Name
+# Lines beginning with # are comments and are ignored.
+
+# ETFs / Indices
+SPY	SPDR S&P 500 ETF Trust
+QQQ	Invesco QQQ Trust (Nasdaq-100)
+DIA	SPDR Dow Jones Industrial Average ETF
+IWM	iShares Russell 2000 ETF
+GLD	SPDR Gold Shares
+TLT	iShares 20+ Year Treasury Bond ETF
+
+# Large-Cap Stocks
+AAPL	Apple Inc.
+MSFT	Microsoft Corporation
+AMZN	Amazon.com Inc.
+GOOGL	Alphabet Inc. (Class A)
+META	Meta Platforms Inc.
+NVDA	NVIDIA Corporation
+TSLA	Tesla Inc.
+JPM	JPMorgan Chase & Co.
+BRK-B	Berkshire Hathaway Inc. (Class B)
+BF-B	Brown-Forman Corporation (Class B)
