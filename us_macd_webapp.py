@@ -838,12 +838,45 @@ def enrich_with_market_correlation(
             logger.warning("market correlation: failed for %s: %s", ticker, exc)
 
 
+def verify_smtp_login(smtp_config: SmtpConfig) -> None:
+    """Open an SMTP session and authenticate, then disconnect.
+
+    Called before the analysis runs. Authentication is the most common way a
+    scheduled report fails, and without this check the credentials are not
+    exercised until after several minutes of downloading and charting -- the
+    work is finished and then thrown away. Failing in the first seconds makes
+    the cause obvious and the retry cheap.
+    """
+    try:
+        if smtp_config.port == 465:
+            client = smtplib.SMTP_SSL(smtp_config.host, smtp_config.port, timeout=30)
+        else:
+            client = smtplib.SMTP(smtp_config.host, smtp_config.port, timeout=30)
+
+        with client as server:
+            if smtp_config.port != 465:
+                server.starttls()
+            server.login(smtp_config.user, smtp_config.password)
+    except smtplib.SMTPAuthenticationError as exc:
+        raise RuntimeError(
+            f"SMTP authentication failed for {smtp_config.user} at "
+            f"{smtp_config.host}:{smtp_config.port} -- {exc.smtp_code} "
+            f"{exc.smtp_error!r}. For Gmail this almost always means the "
+            "SMTP_PASSWORD secret is not a 16-character App Password, or "
+            "2-Step Verification is off on the account."
+        ) from exc
+
+    logger.info("smtp preflight: authenticated as %s", smtp_config.user)
+
+
 def _run_report_now() -> None:
     tickers = _load_default_tickers()
     if not tickers:
         raise RuntimeError("No default tickers available for scheduled reporting.")
 
     smtp_config = load_smtp_config_from_env()
+    verify_smtp_login(smtp_config)
+
     run_id = datetime.now().strftime("%Y%m%d%H%M%S")
     output_dir = os.path.join(RUNS_DIR, run_id)
     os.makedirs(output_dir, exist_ok=True)

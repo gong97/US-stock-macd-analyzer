@@ -93,9 +93,17 @@ def test_run_report_now_with_mocked_yfinance_and_smtp(tmp_path, monkeypatch) -> 
             with patch("us_macd_webapp.smtplib.SMTP", mock_smtp):
                 us_macd_webapp._run_report_now()
 
-    mock_smtp.assert_called_once_with("smtp.example.com", 587, timeout=30)
-    mock_server.starttls.assert_called_once()
-    mock_server.login.assert_called_once_with("sender@example.com", "secret")
+    # Two connections: the credential preflight before the analysis, then the
+    # send afterwards. Both dial the same host and both authenticate, but only
+    # the second transmits a message.
+    assert mock_smtp.call_count == 2
+    for call in mock_smtp.call_args_list:
+        assert call.args == ("smtp.example.com", 587)
+        assert call.kwargs == {"timeout": 30}
+
+    assert mock_server.starttls.call_count == 2
+    assert mock_server.login.call_count == 2
+    mock_server.login.assert_called_with("sender@example.com", "secret")
     mock_server.send_message.assert_called_once()
 
 

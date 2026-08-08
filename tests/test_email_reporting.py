@@ -1,4 +1,5 @@
 import os
+import smtplib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -7,7 +8,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pytest
 
-from us_macd_webapp import load_smtp_config_from_env, send_email_report
+from us_macd_webapp import (
+    _run_report_now,
+    load_smtp_config_from_env,
+    send_email_report,
+    verify_smtp_login,
+)
 from us_macd_analyzer import SmtpConfig
 
 
@@ -180,3 +186,105 @@ def test_send_email_report_ignores_prereq_failed_buy_signals(tmp_path: Path) -> 
     assert "Buy signals" in html
     assert "signal: -" in html
 
+
+
+# ── SMTP preflight ────────────────────────────────────────────────────────────
+# Authentication is the most common scheduled-run failure. These cover the
+# preflight that surfaces it before the analysis work rather than after.
+
+
+def test_verify_smtp_login_succeeds_and_disconnects() -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=587,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient@example.com"],
+    )
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp) as constructor:
+        verify_smtp_login(smtp_config)
+
+    constructor.assert_called_once_with("smtp.example.com", 587, timeout=30)
+    mock_server.starttls.assert_called_once()
+    mock_server.login.assert_called_once_with("sender@example.com", "secret")
+    # Preflight only proves credentials work; it must not send anything.
+    mock_server.send_message.assert_not_called()
+
+
+def test_verify_smtp_login_uses_ssl_on_port_465() -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.example.com",
+        port=465,
+        user="sender@example.com",
+        password="secret",
+        recipients=["recipient@example.com"],
+    )
+
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP_SSL", return_value=mock_smtp) as constructor:
+        verify_smtp_login(smtp_config)
+
+    constructor.assert_called_once_with("smtp.example.com", 465, timeout=30)
+    # Implicit TLS on 465: STARTTLS would be a protocol error.
+    mock_server.starttls.assert_not_called()
+    mock_server.login.assert_called_once()
+
+
+def test_verify_smtp_login_auth_error_names_app_password() -> None:
+    """A 535 must point at the App Password, the actual cause for Gmail."""
+    smtp_config = SmtpConfig(
+        host="smtp.gmail.com",
+        port=587,
+        user="sender@gmail.com",
+        password="plain-login-password",
+        recipients=["recipient@example.com"],
+    )
+
+    mock_server = MagicMock()
+    mock_server.login.side_effect = smtplib.SMTPAuthenticationError(
+        535, b"5.7.8 Username and Password not accepted."
+    )
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        with pytest.raises(RuntimeError, match="App Password"):
+            verify_smtp_login(smtp_config)
+
+
+def test_run_report_now_checks_smtp_before_analysis() -> None:
+    """Preflight must run before run_analysis, or the work is wasted on failure."""
+    calls: list[str] = []
+
+    smtp_config = SmtpConfig(
+        host="smtp.gmail.com",
+        port=587,
+        user="sender@gmail.com",
+        password="bad",
+        recipients=["recipient@example.com"],
+    )
+
+    def fake_verify(_config: SmtpConfig) -> None:
+        calls.append("verify")
+        raise RuntimeError("SMTP authentication failed")
+
+    def fake_analysis(*_args, **_kwargs):
+        calls.append("analysis")
+        return []
+
+    with patch("us_macd_webapp._load_default_tickers", return_value=[("AAPL", "Apple")]), \
+         patch("us_macd_webapp.load_smtp_config_from_env", return_value=smtp_config), \
+         patch("us_macd_webapp.verify_smtp_login", side_effect=fake_verify), \
+         patch("us_macd_webapp.run_analysis", side_effect=fake_analysis):
+        with pytest.raises(RuntimeError, match="SMTP authentication failed"):
+            _run_report_now()
+
+    assert calls == ["verify"], "analysis must not run once the preflight fails"

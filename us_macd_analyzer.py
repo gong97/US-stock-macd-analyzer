@@ -988,6 +988,14 @@ def check_earnings_warning(
 
         return coerce_date(calendar)
 
+    # ETFs and funds have no earnings calendar, so Yahoo answers the
+    # fundamentals endpoint with a 404. That is an expected outcome here, not a
+    # failure, but yfinance prints it through its own logger before returning.
+    # Muting that logger for the duration keeps a normal run's output clean --
+    # six 404s per run otherwise look like something is broken.
+    yf_logger = logging.getLogger("yfinance")
+    previous_level = yf_logger.level
+    yf_logger.setLevel(logging.CRITICAL)
     try:
         calendar = yf.Ticker(ticker).calendar
         earnings_date = extract_earnings_date(calendar)
@@ -998,6 +1006,8 @@ def check_earnings_warning(
     except Exception as exc:
         logger.debug("Failed to fetch earnings calendar for %s: %s", ticker, exc)
         return False
+    finally:
+        yf_logger.setLevel(previous_level)
 
 
 def generate_chart(
