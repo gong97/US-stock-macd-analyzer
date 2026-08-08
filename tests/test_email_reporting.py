@@ -288,3 +288,64 @@ def test_run_report_now_checks_smtp_before_analysis() -> None:
             _run_report_now()
 
     assert calls == ["verify"], "analysis must not run once the preflight fails"
+
+
+def test_app_password_spaces_are_stripped() -> None:
+    """Google shows App Passwords space-separated; the spaces are display only."""
+    env = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "587",
+        "SMTP_USER": "  sender@gmail.com  ",
+        "SMTP_PASSWORD": "abcd efgh ijkl mnop",
+        "REPORT_EMAIL_TO": "recipient@example.com",
+    }
+
+    with patch.dict(os.environ, env, clear=True):
+        config = load_smtp_config_from_env()
+
+    assert config.password == "abcdefghijklmnop"
+    assert config.user == "sender@gmail.com"
+
+
+def test_blank_smtp_port_falls_back_to_default() -> None:
+    """A present-but-empty variable must not reach int()."""
+    env = {
+        "SMTP_HOST": "smtp.gmail.com",
+        "SMTP_PORT": "",
+        "SMTP_USER": "sender@gmail.com",
+        "SMTP_PASSWORD": "abcdefghijklmnop",
+        "REPORT_EMAIL_TO": "recipient@example.com",
+    }
+
+    with patch.dict(os.environ, env, clear=True):
+        config = load_smtp_config_from_env()
+
+    assert config.port == 587
+
+
+def test_auth_error_reports_shape_without_leaking_password() -> None:
+    smtp_config = SmtpConfig(
+        host="smtp.gmail.com",
+        port=587,
+        user="sender@gmail.com",
+        password="not-an-app-password",
+        recipients=["recipient@example.com"],
+    )
+
+    mock_server = MagicMock()
+    mock_server.login.side_effect = smtplib.SMTPAuthenticationError(
+        535, b"5.7.8 Username and Password not accepted."
+    )
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        with pytest.raises(RuntimeError) as excinfo:
+            verify_smtp_login(smtp_config)
+
+    message = str(excinfo.value)
+    # Diagnoses the length mismatch...
+    assert "19 characters" in message
+    assert "exactly 16" in message
+    # ...without ever echoing the credential itself.
+    assert "not-an-app-password" not in message

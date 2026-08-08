@@ -408,10 +408,21 @@ def _load_default_tickers() -> list[tuple[str, str]]:
 
 
 def load_smtp_config_from_env() -> SmtpConfig:
-    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com")
-    smtp_port = int(os.getenv("SMTP_PORT", "587"))
-    smtp_user = os.getenv("SMTP_USER", "")
-    smtp_password = os.getenv("SMTP_PASSWORD", "")
+    smtp_host = (os.getenv("SMTP_HOST") or "smtp.gmail.com").strip()
+
+    # An empty-but-present variable is a real value, so getenv's default does
+    # not apply to it and int("") raises. Treat blank as unset.
+    smtp_port_raw = (os.getenv("SMTP_PORT") or "").strip()
+    smtp_port = int(smtp_port_raw) if smtp_port_raw else 587
+
+    smtp_user = (os.getenv("SMTP_USER") or "").strip()
+
+    # Google presents App Passwords as "abcd efgh ijkl mnop". Pasting that
+    # verbatim is the single most common cause of a 535: the spaces are part
+    # of the display format, not the credential. Strip all internal whitespace
+    # rather than just the ends.
+    smtp_password = "".join((os.getenv("SMTP_PASSWORD") or "").split())
+
     recipients = _split_recipients(os.getenv("REPORT_EMAIL_TO", ""))
 
     if not smtp_user or not smtp_password:
@@ -858,12 +869,35 @@ def verify_smtp_login(smtp_config: SmtpConfig) -> None:
                 server.starttls()
             server.login(smtp_config.user, smtp_config.password)
     except smtplib.SMTPAuthenticationError as exc:
+        # Actions masks secret values in logs, so echoing them back says
+        # nothing. Report their shape instead: length and character class are
+        # enough to identify a wrong-format credential and reveal nothing
+        # reusable. The password is described, never printed.
+        password = smtp_config.password
+        checks = [
+            f"user length {len(smtp_config.user)}",
+            f"user looks like an email: {'@' in smtp_config.user}",
+            f"password length {len(password)} (a Gmail App Password is 16)",
+            f"password is all lowercase letters: "
+            f"{password.isalpha() and password.islower()}",
+        ]
+
+        hint = (
+            "For Gmail, a 535 means one of: SMTP_PASSWORD is a normal account "
+            "password rather than an App Password; 2-Step Verification is off "
+            "(App Passwords cannot be created without it); SMTP_USER is not the "
+            "full address; or the App Password was revoked."
+        )
+        if len(password) != 16:
+            hint = (
+                f"SMTP_PASSWORD is {len(password)} characters, but a Gmail App "
+                "Password is exactly 16. This is very likely the problem."
+            ) + " " + hint
+
         raise RuntimeError(
-            f"SMTP authentication failed for {smtp_config.user} at "
-            f"{smtp_config.host}:{smtp_config.port} -- {exc.smtp_code} "
-            f"{exc.smtp_error!r}. For Gmail this almost always means the "
-            "SMTP_PASSWORD secret is not a 16-character App Password, or "
-            "2-Step Verification is off on the account."
+            f"SMTP authentication failed at {smtp_config.host}:{smtp_config.port} "
+            f"-- {exc.smtp_code} {exc.smtp_error!r}. "
+            f"Credential shape: {'; '.join(checks)}. {hint}"
         ) from exc
 
     logger.info("smtp preflight: authenticated as %s", smtp_config.user)
