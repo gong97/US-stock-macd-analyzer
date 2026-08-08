@@ -16,6 +16,8 @@ static web frontend.
   daily signal is confirmed by the weekly trend or runs counter to it
 - **Chart patterns** — 29 detectors (flags, triangles, wedges, head-and-
   shoulders, double tops/bottoms, and more) behind an O(n) pre-screen
+- **Fundamental valuation** — a Claude skill that values one company per
+  weekday: DCF, comparables, 13F ownership, and a data-quality gate
 - **Market correlation** — per-ticker beta, R-squared, and excess return vs SPY,
   plus a basket-level exposure summary
 - **Signal funnel diagnostics** — counts signals surviving each pipeline stage,
@@ -121,6 +123,7 @@ summer and 16:30 ET in winter — after the US close either way.
 - `SMTP_USER`
 - `SMTP_PASSWORD`
 - `REPORT_EMAIL_TO`
+- `CLAUDE_CODE_OAUTH_TOKEN` — valuation workflow only
 
 Run output under `web_runs/` is uploaded as a workflow artifact with 7-day
 retention, so a surprising report can be inspected after the fact.
@@ -138,8 +141,13 @@ retention, so a surprising report can be inspected after the fact.
 | `us_email_render.py` | HTML email rendering |
 | `us_macd_webapp.py` | HTTP server, scheduler, and email report runner |
 | `pattern_recognition/` | 29 chart-pattern detectors with pre-screen and adjudication |
+| `us-valuation-claude-agent/` | Valuation skill: SKILL.md, DCF model, data validator |
+| `fetch_us_quote.py` | Live quote and fundamentals snapshot for the valuation prompt |
+| `build_valuation_summary.py` | Collates archived reports into `reports/summary.md` |
+| `save_valuation_report.py` / `send_valuation_email.py` | Valuation report archiving and email |
 | `backtester.py` | Backtesting engine and report export |
-| `tickers.txt` | Default ticker list |
+| `tickers.txt` | MACD watchlist |
+| `us_valuation_tickers.txt` | Valuation rotation list, one ticker valued per weekday |
 | `webapp/` | Static frontend files |
 | `tests/` | Unit, integration, and property-based tests |
 
@@ -166,6 +174,37 @@ name, e.g. `DETECT_RISING_WEDGE=true`.
 This package was ported from the A-share analyzer and its inline commentary is
 still in Chinese; the strings it emits are English. See
 `tests/test_repository_hygiene.py` for the rule that enforces the split.
+
+### Fundamental valuation
+
+A second workflow values **one company per weekday**, rotating through
+`us_valuation_tickers.txt`. It runs the `us-equity-valuation` Claude skill,
+which produces a DCF plus comparable-company analysis and writes a Markdown
+report. Reports are archived under `reports/YYYY/MM/` and collated into
+`reports/summary.md`, sorted most-undervalued first.
+
+Two helper scripts do the arithmetic so the model does not have to:
+
+```bash
+python us-valuation-claude-agent/build_dcf_model.py --revenue-base 391000 \
+    --ebit-margin-base 0.315 --wacc-base 0.085 --terminal-growth 0.025 \
+    --diluted-shares 15400 --net-debt 46000
+
+python us-valuation-claude-agent/validate_financial_data.py --input data.json \
+    --wacc 0.085 --terminal-growth 0.025
+```
+
+Everything is in **USD millions**, including the share count, so per-share
+value is a plain division with no unit conversion to get wrong.
+
+The validator enforces checks specific to US filings that have no A-share
+counterpart: stock-based compensation as a share of revenue and cash flow,
+GAAP vs non-GAAP divergence, operating leases in net debt under ASC 842, and
+non-December fiscal year ends. It refuses terminal growth above long-run
+nominal GDP and any WACC that does not exceed it.
+
+This workflow needs one secret beyond the SMTP set:
+`CLAUDE_CODE_OAUTH_TOKEN`.
 
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.

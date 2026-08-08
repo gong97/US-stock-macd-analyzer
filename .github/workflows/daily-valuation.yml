@@ -1,0 +1,313 @@
+name: Daily US Valuation
+
+on:
+  schedule:
+    # 13:00 UTC = 09:00 ET summer / 08:00 ET winter, before the US open so the
+    # report is waiting at the start of the trading day.
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      ticker:
+        description: "Ticker to value (e.g. AAPL). Leave blank for the daily rotation."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  valuate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Install the valuation skill
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SKILL_SOURCE="./us-valuation-claude-agent"
+          SKILL_TARGET="./.claude/skills/us-equity-valuation"
+
+          if [ ! -f "$SKILL_SOURCE/SKILL.md" ]; then
+            echo "::error::$SKILL_SOURCE/SKILL.md not found"
+            find "$SKILL_SOURCE" -maxdepth 2 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+
+          rm -rf "$SKILL_TARGET"
+          mkdir -p "$SKILL_TARGET"
+          cp -R "$SKILL_SOURCE"/. "$SKILL_TARGET"/
+
+          echo "Installed skill files:"
+          find "$SKILL_TARGET" -maxdepth 2 -type f -print
+
+      - name: Pick today's ticker
+        id: pick
+        shell: bash
+        env:
+          MANUAL_TICKER: ${{ github.event.inputs.ticker }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$MANUAL_TICKER" ]; then
+            TICKER=$(echo "$MANUAL_TICKER" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+            echo "Manual selection: $TICKER"
+            echo "ticker=$TICKER" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          FILE="us_valuation_tickers.txt"
+          test -f "$FILE" || { echo "::error::Missing $FILE"; exit 1; }
+
+          # Strip comments and blank lines, then take the first column.
+          MAPFILE=$(grep -vE '^\s*(#|$)' "$FILE" | cut -f1 | tr -d '\r')
+          TOTAL=$(echo "$MAPFILE" | grep -c .)
+
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::error::$FILE lists no tickers"
+            exit 1
+          fi
+
+          # Day number modulo list length: deterministic, no state to persist.
+          DAY_NUMBER=$(( $(date -u +%s) / 86400 ))
+          IDX=$(( DAY_NUMBER % TOTAL ))
+
+          TICKER=$(echo "$MAPFILE" | sed -n "$((IDX + 1))p")
+
+          echo "Rotation position $((IDX + 1))/$TOTAL: $TICKER"
+          echo "ticker=$TICKER" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch live quote
+        id: quote
+        continue-on-error: true
+        run: python fetch_us_quote.py --ticker "${{ steps.pick.outputs.ticker }}" --holders
+
+      # Not fatal: the report can still be produced, with Claude searching for
+      # the price itself. But it must be visible, because a silently stale
+      # price is worse than a missing one.
+      - name: Warn if the quote is unavailable
+        if: steps.quote.outcome == 'failure'
+        run: |
+          echo "::warning::Live quote failed for ${{ steps.pick.outputs.ticker }}; \
+          the report falls back to web_search and its price may be stale."
+
+      - name: Run valuation via Claude Code
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Use the us-equity-valuation skill to produce a complete valuation
+            analysis of:
+
+            ${{ steps.pick.outputs.ticker }}
+
+            Authoritative market data, fetched from the exchange feed
+            immediately before this run. This is more current than anything
+            web_search will surface, so use these figures directly rather than
+            searching for them. Fields marked N/A were unavailable — search for
+            those as normal, and never invent a value.
+
+              Company:              ${{ steps.quote.outputs.name || 'N/A — search and confirm' }}
+              Price:                ${{ steps.quote.outputs.price || 'N/A — search and cite the source' }}
+              Change:               ${{ steps.quote.outputs.pct_change && format('{0}%', steps.quote.outputs.pct_change) || 'N/A' }}
+              Exchange:             ${{ steps.quote.outputs.exchange || 'N/A' }}
+              Sector / Industry:    ${{ steps.quote.outputs.sector || 'N/A' }} / ${{ steps.quote.outputs.industry || 'N/A' }}
+              Market cap ($M):      ${{ steps.quote.outputs.market_cap_m || 'N/A' }}
+              Enterprise value ($M):${{ steps.quote.outputs.enterprise_value_m || 'N/A' }}
+              Diluted shares (M):   ${{ steps.quote.outputs.shares_outstanding_m || 'N/A' }}
+              P/E TTM:              ${{ steps.quote.outputs.pe_ttm || 'N/A' }}
+              P/E forward:          ${{ steps.quote.outputs.pe_forward || 'N/A' }}
+              P/B:                  ${{ steps.quote.outputs.pb || 'N/A' }}
+              EV/EBITDA:            ${{ steps.quote.outputs.ev_ebitda || 'N/A' }}
+              EV/Revenue:           ${{ steps.quote.outputs.ev_revenue || 'N/A' }}
+              Revenue TTM ($M):     ${{ steps.quote.outputs.revenue_ttm_m || 'N/A' }}
+              EBITDA ($M):          ${{ steps.quote.outputs.ebitda_m || 'N/A' }}
+              Operating CF ($M):    ${{ steps.quote.outputs.operating_cashflow_m || 'N/A' }}
+              Free cash flow ($M):  ${{ steps.quote.outputs.free_cashflow_m || 'N/A' }}
+              Total cash ($M):      ${{ steps.quote.outputs.total_cash_m || 'N/A' }}
+              Total debt ($M):      ${{ steps.quote.outputs.total_debt_m || 'N/A' }}
+              Operating margin:     ${{ steps.quote.outputs.operating_margin && format('{0}%', steps.quote.outputs.operating_margin) || 'N/A' }}
+              Profit margin:        ${{ steps.quote.outputs.profit_margin && format('{0}%', steps.quote.outputs.profit_margin) || 'N/A' }}
+              ROE:                  ${{ steps.quote.outputs.roe && format('{0}%', steps.quote.outputs.roe) || 'N/A' }}
+              Beta:                 ${{ steps.quote.outputs.beta || 'N/A' }}
+              Institutional held:   ${{ steps.quote.outputs.held_by_institutions && format('{0}%', steps.quote.outputs.held_by_institutions) || 'N/A' }}
+              Insider held:         ${{ steps.quote.outputs.held_by_insiders && format('{0}%', steps.quote.outputs.held_by_insiders) || 'N/A' }}
+              Short % of float:     ${{ steps.quote.outputs.short_percent_float && format('{0}%', steps.quote.outputs.short_percent_float) || 'N/A' }}
+              52-week range:        ${{ steps.quote.outputs.fifty_two_week_low || 'N/A' }} - ${{ steps.quote.outputs.fifty_two_week_high || 'N/A' }}
+              Fiscal year end:      ${{ steps.quote.outputs.fiscal_year_end || 'N/A' }}
+              Data source:          ${{ steps.quote.outputs.source || 'unavailable' }}
+              Fetched at:           ${{ steps.quote.outputs.fetch_time || 'N/A' }}
+
+            Two helper scripts are available and should be used rather than
+            doing the arithmetic by hand:
+              python us-valuation-claude-agent/build_dcf_model.py --help
+              python us-valuation-claude-agent/validate_financial_data.py --help
+
+            Do not call Gmail MCP or any email tool; the workflow sends the
+            report separately.
+
+            Write the complete report in Markdown to:
+
+            valuation_report.md
+
+            Overwrite it if it exists. Do not commit or push. Before finishing,
+            confirm the file exists and is not empty.
+          claude_args: >-
+            --model claude-sonnet-5
+            --max-turns 40
+            --allowedTools "Skill,Read,Write,Edit,Glob,Grep,Bash,WebSearch,WebFetch"
+
+      # Also fires on "false success": the action can return is_error=false
+      # while never having written the report. Checking only the step outcome
+      # lets that slide to the verify step, two stages away from the cause.
+      - name: Diagnose Claude failure
+        if: steps.claude.outcome == 'failure' || hashFiles('valuation_report.md') == ''
+        shell: bash
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+
+          LOG_FILE="${EXECUTION_FILE:-}"
+          if [ -z "$LOG_FILE" ] || [ ! -f "$LOG_FILE" ]; then
+            LOG_FILE="$RUNNER_TEMP/claude-execution-output.json"
+          fi
+
+          if [ ! -f "$LOG_FILE" ]; then
+            echo "::error::Claude execution log not found."
+            exit 1
+          fi
+
+          echo "Result summary:"
+          jq -s -r '
+            (if length == 1 and (.[0] | type) == "array" then .[0] else . end)
+            | map(select(.type? == "result")) | last
+            | [
+                "result: \(.result // "not provided")",
+                "subtype: \(.subtype // "not provided")",
+                "turns: \(.num_turns // "not provided")",
+                "cost_usd: \(.total_cost_usd // .cost_usd // "not provided")"
+              ] | .[]
+          ' "$LOG_FILE" \
+          | sed -E -e 's/sk-ant-[A-Za-z0-9_-]+/[REDACTED]/g' \
+                   -e 's/oauth_[A-Za-z0-9_-]+/[REDACTED]/g'
+
+          # On a false success the result block looks clean; the real evidence
+          # is which tools ran, and specifically whether Write ever did.
+          echo
+          echo "Tool call trace:"
+          jq -s -r '
+            (if length == 1 and (.[0] | type) == "array" then .[0] else . end)
+            | map(select(.type? == "assistant"))
+            | map(.message?.content? // []) | flatten
+            | map(select(.type? == "tool_use"))
+            | if length == 0 then ["(no tool calls recorded)"]
+              else to_entries | map("  \(.key + 1). \(.value.name)") end
+            | .[]
+          ' "$LOG_FILE" \
+          | sed -E -e 's/sk-ant-[A-Za-z0-9_-]+/[REDACTED]/g' \
+                   -e 's/oauth_[A-Za-z0-9_-]+/[REDACTED]/g'
+
+          exit 1
+
+      - name: Verify the report
+        shell: bash
+        run: |
+          if [ ! -s valuation_report.md ]; then
+            echo "::error::valuation_report.md is missing or empty"
+            exit 1
+          fi
+          echo "Report generated: $(wc -c < valuation_report.md) bytes"
+
+      - name: Archive the report
+        env:
+          TICKER: ${{ steps.pick.outputs.ticker }}
+        run: python save_valuation_report.py
+
+      - name: Rebuild the valuation summary
+        run: python build_valuation_summary.py
+
+      - name: Email the report
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          REPORT_EMAIL_TO: ${{ secrets.REPORT_EMAIL_TO }}
+          TICKER: ${{ steps.pick.outputs.ticker }}
+        run: python send_valuation_email.py
+
+      - name: Prune reports older than 365 days
+        shell: bash
+        run: |
+          if [ -d reports ]; then
+            find reports -type f -name "*.md" -mtime +365 -delete
+            echo "Old reports pruned."
+          fi
+
+      - name: Commit and push
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "$(git status --porcelain reports)" ]; then
+            echo "No report changes to commit."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add reports
+          git commit -m "chore: daily valuation report ($(date -u +%Y-%m-%d))"
+
+          # Manual re-runs can overlap with the schedule, so a push race is
+          # realistic. Retry with rebase rather than giving up.
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+
+            echo "Push rejected (attempt $attempt/5); rebasing onto origin/main..."
+            git fetch origin main
+
+            if git rebase origin/main; then
+              echo "Rebased cleanly, retrying."
+            elif git diff --name-only --diff-filter=U | grep -qx "reports/summary.md"; then
+              # summary.md is regenerated from the reports on every run, so
+              # rebuilding it beats merging two generated versions.
+              echo "Conflict in reports/summary.md — regenerating."
+              python build_valuation_summary.py
+              git add reports/summary.md
+              git -c core.editor=true rebase --continue
+            else
+              echo "::error::Rebase conflict outside reports/summary.md."
+              git rebase --abort
+              exit 1
+            fi
+
+            sleep $((attempt * 3))
+          done
+
+          echo "::error::Failed to push after 5 attempts"
+          exit 1
