@@ -206,6 +206,39 @@ nominal GDP and any WACC that does not exceed it.
 This workflow needs one secret beyond the SMTP set:
 `CLAUDE_CODE_OAUTH_TOKEN`.
 
+### Qlib US dataset
+
+`us_qlib_data.py` builds a [Qlib](https://github.com/microsoft/qlib)-format
+dataset of the S&P 500 from yfinance. Run it locally — it is not wired into CI.
+
+```bash
+pip install pyqlib
+python us_qlib_data.py --steps all --start 2015-01-01     # ~3 min end to end
+python us_qlib_data.py --steps verify                     # re-check an existing build
+```
+
+Measured on a full build: 503 symbols, 2015-2026, 2,916 trading days,
+**37 MB** of Qlib binary from 138 MB of intermediate CSV. Alpha158 yields
+1.3M rows x 159 features with 0.6% NaN.
+
+It deliberately does **not** use Qlib's own `scripts/data_collector/yahoo`
+collector. That collector discovers its universe through
+`get_us_stock_symbols()`, which calls akshare/Eastmoney across 897 paginated
+requests — measured at 631 seconds just to list symbols — and Eastmoney
+geo-blocks the Azure ranges GitHub Actions runs on. Supplying a known universe
+instead skips both problems; everything downstream of the CSVs is stock
+`dump_bin.py`, so the format is unchanged.
+
+Two things worth knowing before trusting a backtest over this data:
+
+- **Survivorship bias.** `instruments/sp500.txt` is today's membership
+  projected backwards, so companies that left the index are absent and results
+  will look better than reality. Point-in-time membership needs a historical
+  constituent source.
+- **`$vwap` is a proxy.** yfinance provides no VWAP, and Alpha158 references
+  it — without a substitute the VWAP0 feature is 100% NaN. The typical price
+  `(H+L+C)/3` is written instead.
+
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 

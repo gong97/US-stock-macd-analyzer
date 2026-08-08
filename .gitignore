@@ -32,3 +32,6 @@ web_runs/
 # Editor files
 .vscode/
 .idea/
+
+# Fetched from the qlib repository at runtime by us_qlib_data.py, not vendored
+scripts/dump_bin.py

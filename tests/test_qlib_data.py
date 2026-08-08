@@ -1,0 +1,211 @@
+"""Tests for the Qlib US data pipeline.
+
+Network-dependent stages are mocked. The tests that matter here are about the
+output *format*: dump_bin.py fails opaquely on a malformed CSV, and Qlib
+silently reads a wrong universe from a malformed instruments file, so both
+shapes are pinned explicitly.
+"""
+
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pandas as pd
+import pytest
+
+import us_qlib_data as pipeline
+
+
+def _frame(days: int = 30, start: str = "2024-01-01") -> pd.DataFrame:
+    index = pd.date_range(start, periods=days, freq="B")
+    return pd.DataFrame(
+        {
+            "Open": range(100, 100 + days),
+            "High": range(101, 101 + days),
+            "Low": range(99, 99 + days),
+            "Close": range(100, 100 + days),
+            "Volume": [1_000_000] * days,
+        },
+        index=index,
+    )
+
+
+# ── Constituents ──────────────────────────────────────────────────────────────
+
+
+def test_constituents_normalize_dots_to_hyphens() -> None:
+    """Indices publish BRK.B; yfinance wants BRK-B."""
+    frame = pd.DataFrame({
+        "Symbol": ["AAPL", "BRK.B", "BF.B"] + [f"T{i}" for i in range(500)],
+        "Security": ["Apple", "Berkshire", "Brown-Forman"] + [f"Co{i}" for i in range(500)],
+    })
+
+    with patch("pandas.read_csv", return_value=frame):
+        pairs = pipeline.fetch_sp500_constituents()
+
+    symbols = [ticker for ticker, _ in pairs]
+    assert "BRK-B" in symbols
+    assert "BF-B" in symbols
+    assert "BRK.B" not in symbols
+
+
+def test_short_constituent_list_is_rejected() -> None:
+    """A truncated response would silently shrink the universe."""
+    short = pd.DataFrame({"Symbol": ["AAPL"], "Security": ["Apple"]})
+
+    with patch("pandas.read_csv", return_value=short), \
+         patch("requests.get", side_effect=RuntimeError("wikipedia down")):
+        with pytest.raises(RuntimeError, match="could not resolve"):
+            pipeline.fetch_sp500_constituents()
+
+
+def test_falls_back_to_wikipedia_when_primary_fails() -> None:
+    full = pd.DataFrame({
+        "Symbol": [f"T{i}" for i in range(503)],
+        "Security": [f"Co{i}" for i in range(503)],
+    })
+
+    response = MagicMock()
+    response.text = "<html></html>"
+    response.raise_for_status = MagicMock()
+
+    with patch("pandas.read_csv", side_effect=RuntimeError("csv down")), \
+         patch("requests.get", return_value=response), \
+         patch("pandas.read_html", return_value=[full]):
+        pairs = pipeline.fetch_sp500_constituents()
+
+    assert len(pairs) == 503
+
+
+# ── CSV output ────────────────────────────────────────────────────────────────
+
+
+def test_csv_has_the_columns_dump_bin_requires(tmp_path: Path) -> None:
+    written = pipeline.write_csvs({"AAPL": _frame()}, tmp_path)
+    assert written == 1
+
+    out = pd.read_csv(tmp_path / "AAPL.csv")
+    for column in ("date", "open", "high", "low", "close", "volume", "symbol", "factor"):
+        assert column in out.columns, f"dump_bin.py needs a {column} column"
+
+
+def test_factor_column_is_one_because_prices_are_preadjusted(tmp_path: Path) -> None:
+    """auto_adjust=True already applied splits and dividends.
+
+    Qlib expects an explicit factor and treats its absence as unadjusted data,
+    which would double-count the adjustment.
+    """
+    pipeline.write_csvs({"AAPL": _frame()}, tmp_path)
+    out = pd.read_csv(tmp_path / "AAPL.csv")
+    assert (out["factor"] == 1.0).all()
+
+
+def test_dates_are_iso_formatted(tmp_path: Path) -> None:
+    pipeline.write_csvs({"AAPL": _frame()}, tmp_path)
+    out = pd.read_csv(tmp_path / "AAPL.csv")
+    assert out["date"].iloc[0] == "2024-01-01"
+
+
+def test_rows_without_close_are_dropped(tmp_path: Path) -> None:
+    frame = _frame(10)
+    frame.loc[frame.index[3], "Close"] = None
+
+    pipeline.write_csvs({"AAPL": frame}, tmp_path)
+    out = pd.read_csv(tmp_path / "AAPL.csv")
+
+    assert len(out) == 9
+    assert out["close"].notna().all()
+
+
+def test_frame_missing_columns_is_skipped(tmp_path: Path) -> None:
+    incomplete = pd.DataFrame(
+        {"Close": [1, 2, 3]}, index=pd.date_range("2024-01-01", periods=3, freq="B")
+    )
+    assert pipeline.write_csvs({"BAD": incomplete}, tmp_path) == 0
+    assert not (tmp_path / "BAD.csv").exists()
+
+
+def test_empty_frame_writes_nothing(tmp_path: Path) -> None:
+    assert pipeline.write_csvs({}, tmp_path) == 0
+
+
+# ── Instruments file ──────────────────────────────────────────────────────────
+
+
+def test_instruments_file_is_tab_separated_triples(tmp_path: Path) -> None:
+    """Qlib parses this as symbol/start/end; the wrong shape yields a wrong universe."""
+    frames = {"AAPL": _frame(), "MSFT": _frame()}
+    pipeline.write_instruments(frames, [("AAPL", "Apple"), ("MSFT", "Microsoft")], tmp_path)
+
+    content = (tmp_path / "instruments" / "sp500.txt").read_text(encoding="utf-8")
+    lines = [line for line in content.splitlines() if line.strip()]
+
+    assert len(lines) == 2
+    for line in lines:
+        parts = line.split("\t")
+        assert len(parts) == 3, "expected symbol<TAB>start<TAB>end"
+        pd.Timestamp(parts[1])   # raises if not a date
+        pd.Timestamp(parts[2])
+
+
+def test_both_sp500_and_all_are_written(tmp_path: Path) -> None:
+    """Most Qlib examples default to market='all'."""
+    pipeline.write_instruments({"AAPL": _frame()}, [("AAPL", "Apple")], tmp_path)
+    assert (tmp_path / "instruments" / "sp500.txt").is_file()
+    assert (tmp_path / "instruments" / "all.txt").is_file()
+
+
+def test_instrument_dates_match_the_data_range(tmp_path: Path) -> None:
+    frame = _frame(days=50, start="2020-06-01")
+    pipeline.write_instruments({"AAPL": frame}, [("AAPL", "Apple")], tmp_path)
+
+    line = (tmp_path / "instruments" / "sp500.txt").read_text(encoding="utf-8").strip()
+    symbol, first, last = line.split("\t")
+
+    assert symbol == "AAPL"
+    assert first == frame.index[0].strftime("%Y-%m-%d")
+    assert last == frame.index[-1].strftime("%Y-%m-%d")
+
+
+# ── Download ──────────────────────────────────────────────────────────────────
+
+def test_fetch_prices_survives_a_failed_batch() -> None:
+    """One bad batch must not lose the whole download."""
+    good = pd.concat({"AAPL": _frame()}, axis=1)
+
+    with patch("yfinance.download", side_effect=[RuntimeError("boom"), good]):
+        frames = pipeline.fetch_prices(["X"] * 100 + ["AAPL"], start="2024-01-01", batch_size=100)
+
+    assert "AAPL" in frames
+
+
+def test_fetch_prices_skips_empty_response() -> None:
+    with patch("yfinance.download", return_value=pd.DataFrame()):
+        assert pipeline.fetch_prices(["AAPL"], start="2024-01-01") == {}
+
+
+# ── dump_bin invocation ───────────────────────────────────────────────────────
+
+
+def test_dump_bin_command_passes_required_flags(tmp_path: Path) -> None:
+    """Omitting date/symbol field names makes dump_bin fail unhelpfully."""
+    completed = MagicMock(returncode=0, stdout="", stderr="")
+
+    with patch.object(pipeline, "ensure_dump_bin", return_value=Path("dump_bin.py")), \
+         patch("subprocess.run", return_value=completed) as run:
+        pipeline.run_dump_bin(tmp_path, tmp_path)
+
+    command = run.call_args.args[0]
+    assert "dump_all" in command
+    assert "--date_field_name" in command
+    assert "--symbol_field_name" in command
+    assert "--freq" in command
+    assert command[command.index("--freq") + 1] == "day"
+
+
+def test_dump_bin_failure_raises(tmp_path: Path) -> None:
+    failed = MagicMock(returncode=1, stdout="out", stderr="err")
+
+    with patch.object(pipeline, "ensure_dump_bin", return_value=Path("dump_bin.py")), \
+         patch("subprocess.run", return_value=failed):
+        with pytest.raises(RuntimeError, match="dump_bin.py failed"):
+            pipeline.run_dump_bin(tmp_path, tmp_path)
