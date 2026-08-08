@@ -35,3 +35,6 @@ web_runs/
 
 # Fetched from the qlib repository at runtime by us_qlib_data.py, not vendored
 scripts/dump_bin.py
+
+# Scheduled-task run logs and the last-session marker
+logs/

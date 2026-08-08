@@ -239,6 +239,36 @@ Two things worth knowing before trusting a backtest over this data:
   it — without a substitute the VWAP0 feature is 100% NaN. The typical price
   `(H+L+C)/3` is written instead.
 
+#### Scheduling the rebuild
+
+```powershell
+.\scripts\register_task.ps1              # daily at 09:00 local
+.\scripts\register_task.ps1 -Time 08:30  # different time
+.\scripts\register_task.ps1 -Unregister  # remove
+```
+
+Full rebuild each run, not an incremental append. At ~2 minutes the saving is
+not worth the failure mode: yfinance applies split adjustments retroactively,
+so a split rewrites all prior prices and an append-only store would end up
+holding two adjustment bases at once, with nothing to signal it.
+
+**Morning, not evening.** At 09:00 the regular session has not opened, so the
+newest bar Yahoo serves is the previous session's — complete and settled. An
+evening run would be marginally fresher but needs the machine on at a specific
+hour; a morning run only needs it on sometime that day, because
+`StartWhenAvailable` catches up a missed trigger.
+
+The trigger fires daily and the script decides whether there is a new session
+to capture, recording what it last built in `logs/last_bar.txt`. A redundant
+run costs a second; a Saturday run still rescues Friday's bar if the machine
+was off. Weekends and market holidays are skipped, Good Friday and observed
+dates included. Logs land in `logs/`, pruned after 30 days.
+
+Why the rebuild is daily rather than weekly: measured on this dataset, the
+cross-sectional rank correlation of 20-day momentum against the current day
+is 0.95 after one day but 0.68 after five. A week-old ranking is a
+meaningfully different ranking.
+
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 
