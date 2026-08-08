@@ -274,6 +274,16 @@ def render_ticker_row_html(row: dict) -> str:
 
     # These decide whether the name is worth a look today.
     key_parts = [_kv("Signal ", row.get("signal", "-"), _HL)]
+
+    # Confluence sits among the key fields because it changes what the signal
+    # means: the same daily divergence is a continuation or a counter-trend
+    # bounce depending on the weekly trend behind it.
+    confluence = row.get("confluence")
+    if confluence == "confirmed":
+        key_parts.append(_kv("Weekly ", "confirms", _POS))
+    elif confluence == "conflicting":
+        key_parts.append(_kv("Weekly ", "conflicts", _NEG))
+
     if row.get("market_corr"):
         key_parts.append(
             _kv("Excess ", row["market_corr"], signed_color(row["market_corr"]))
@@ -285,8 +295,20 @@ def render_ticker_row_html(row: dict) -> str:
         f'{"".join(key_parts)}</div>'
     )
 
+    # Patterns get their own line: a broken-out pattern is an event, and
+    # burying it in the detail run-on would hide it.
+    pattern_line = ""
+    if row.get("patterns"):
+        pattern_line = (
+            f'<div style="color:{_HL};font-size:12.5px;line-height:1.7;'
+            f'margin-bottom:3px;">'
+            f'Patterns: {html.escape(", ".join(row["patterns"]))}</div>'
+        )
+
     # Everything else: kept in full, but small enough not to compete.
     rest = [f'Label: {row.get("signal_label", "-")}']
+    if row.get("weekly_phrase"):
+        rest.append(f'Weekly: {row["weekly_phrase"]}')
     if row.get("relative_volume") is not None:
         rest.append(f'RelVol: {row["relative_volume"]}')
     if row.get("summary"):
@@ -303,7 +325,7 @@ def render_ticker_row_html(row: dict) -> str:
 
     return (
         f'<div style="padding:10px 0;border-bottom:1px solid {_RULE};">'
-        f"{head}{key_line}{detail_line}</div>"
+        f"{head}{key_line}{pattern_line}{detail_line}</div>"
     )
 
 

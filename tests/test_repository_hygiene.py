@@ -49,13 +49,73 @@ def test_no_akshare_imports_in_source_files() -> None:
         assert not import_re.search(text), f"Found akshare import statement in {path}"
 
 
+CHINESE_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f]")
+
+# The pattern detectors were ported wholesale from the A-share project with
+# their original Chinese commentary intact. That prose documents why each
+# threshold is what it is, and rewriting 477 lines of it by hand would risk
+# silently changing the reasoning behind numbers nobody would re-derive.
+# The comments are exempt; the strings those files emit are not -- see
+# test_pattern_detector_runtime_strings_are_english below.
+_CJK_COMMENT_EXEMPT = ("pattern_recognition", "patterns")
+
+
+def _is_cjk_exempt(path: Path) -> bool:
+    parts = set(path.relative_to(ROOT).parts)
+    return bool(set(_CJK_COMMENT_EXEMPT) & parts)
+
+
 def test_no_chinese_text_in_source_files() -> None:
-    chinese_re = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f]")
+    """Everything outside the ported detectors stays ASCII."""
     for path in _source_files():
-        if path.name == "test_repository_hygiene.py":
+        if path.name == "test_repository_hygiene.py" or _is_cjk_exempt(path):
             continue
         text = path.read_text(encoding="utf-8")
-        assert not chinese_re.search(text), f"Found Chinese text in {path}"
+        assert not CHINESE_RE.search(text), f"Found Chinese text in {path}"
+
+
+def test_pattern_detector_runtime_strings_are_english() -> None:
+    """Exempt files may keep Chinese comments, but never Chinese output.
+
+    Anything the detectors put in a PatternResult reaches the email report, so
+    executable string literals are held to the same English-only rule as the
+    rest of the repo. Docstrings are excluded: they are prose, not output.
+    """
+    import ast
+
+    offenders: list[str] = []
+
+    for path in _source_files():
+        if not _is_cjk_exempt(path):
+            continue
+
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(
+                node,
+                (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef),
+            )
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+            and isinstance(node.body[0].value.value, str)
+        }
+
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in docstrings
+                and CHINESE_RE.search(node.value)
+            ):
+                offenders.append(
+                    f"{path.relative_to(ROOT)}:{node.lineno}: {node.value!r}"
+                )
+
+    assert not offenders, "Chinese in runtime strings:\n" + "\n".join(offenders)
 
 
 def test_readme_documentation_contains_env_var_section() -> None:

@@ -62,7 +62,15 @@ from us_market_correlation import (
     format_market_exposure_lines,
     summarize_market_correlation,
 )
+from us_macd_weekly import (
+    analyze_weekly,
+    compute_confluence,
+    format_weekly_lines,
+    summarize_confluence,
+    weekly_phrase,
+)
 from us_market_trend import analyze_market_trend, format_market_trend_lines
+from pattern_recognition import detect_all_patterns
 from us_signal_funnel import (
     build_signal_funnel,
     filter_fresh_signals,
@@ -585,10 +593,51 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                 if result.get("market_corr")
                 else None,
                 "earnings_warning": bool(result.get("earnings_warning")),
+                "confluence": (result.get("confluence") or {}).get("strength"),
+                "confluence_note": (result.get("confluence") or {}).get("note"),
+                "weekly_phrase": weekly_phrase(result["weekly"])
+                if result.get("weekly")
+                else None,
+                "patterns": [
+                    f"{p['name']} ({p['confidence']:.2f}"
+                    f"{', broken out' if p['breakout'] else ''})"
+                    for p in (result.get("patterns") or [])
+                ],
             }
         )
 
     return rows
+
+
+def format_pattern_lines(results: list[dict]) -> list[str]:
+    """Plain-text section listing detected chart patterns.
+
+    Only tickers with at least one pattern appear. Patterns that have already
+    broken out are marked, since an unconfirmed pattern is a hypothesis and a
+    broken-out one is an event.
+    """
+    with_patterns = [
+        result
+        for result in results
+        if not result.get("error") and result.get("patterns")
+    ]
+    if not with_patterns:
+        return []
+
+    total = sum(len(r["patterns"]) for r in with_patterns)
+    lines = [f"=== Chart Patterns ({total} across {len(with_patterns)} tickers) ==="]
+
+    for result in with_patterns:
+        lines.append(f"  {result.get('ticker', '-')} {result.get('name', '')}")
+        for pattern in result["patterns"]:
+            marker = " [broken out]" if pattern["breakout"] else " [forming]"
+            detail = f"      {pattern['name']} conf {pattern['confidence']:.2f}{marker}"
+            if pattern.get("notes"):
+                detail += f" -- {pattern['notes']}"
+            lines.append(detail)
+
+    lines.append("")
+    return lines
 
 
 def build_email_body_lines(
@@ -622,6 +671,14 @@ def build_email_body_lines(
                 f"{', '.join(item['divergences'])}"
             )
         lines.append("")
+
+    # Weekly context sits above the per-ticker detail: whether a daily signal
+    # agrees with its weekly trend changes how the detail below should be read.
+    lines.extend(format_weekly_lines(results))
+
+    pattern_lines = format_pattern_lines(results)
+    if pattern_lines:
+        lines.extend(pattern_lines)
 
     if exposure:
         lines.extend(format_market_exposure_lines(exposure))
@@ -807,46 +864,75 @@ def send_email_report(
                 logger.warning("send_email_report: failed to remove temp PDF %s", pdf_report_path)
 
 
-def enrich_with_market_correlation(
+def enrich_results(
     results: list[dict],
     benchmark: str = BENCHMARK_TICKER,
     period: int = 300,
 ) -> None:
-    """Attach a ``market_corr`` dict to each result, in place.
+    """Attach market correlation, weekly context, and patterns, in place.
 
-    The benchmark is downloaded once and reused for every ticker rather than
-    re-fetched per name.
+    All three enrichments need each ticker's price history, which
+    ``run_analysis`` does not return. Doing them in one pass means one refetch
+    per ticker instead of three. Threading the frames out of the analysis
+    pipeline would avoid the refetch entirely, but would change the shape of
+    every result dict and the API response with it -- not worth it at
+    watchlist size.
 
-    Correlation needs each ticker's price history, which ``run_analysis`` does
-    not return, so the bars are re-fetched here. That is one extra download per
-    ticker; threading the frames out of the analysis pipeline would avoid it but
-    would mean changing the shape of every result dict and the API response with
-    it. Not worth it at this list size.
+    Each enrichment is independently guarded: pattern detection failing on one
+    ticker must not cost that ticker its correlation figures, let alone sink
+    the report.
     """
     try:
         index_df = fetch_data(benchmark, period=period)
     except Exception as exc:
-        logger.warning("market correlation: failed to fetch benchmark %s: %s", benchmark, exc)
-        return
+        logger.warning("enrich: failed to fetch benchmark %s: %s", benchmark, exc)
+        index_df = None
 
     if index_df is None or index_df.empty:
-        logger.warning("market correlation: no benchmark data for %s", benchmark)
-        return
+        logger.warning("enrich: no benchmark data for %s; skipping correlation", benchmark)
+        index_df = None
 
     for result in results:
         ticker = result.get("ticker")
         if not ticker or result.get("error"):
             continue
-        if ticker == benchmark:
-            continue   # beta of the benchmark against itself is not informative
 
         try:
             stock_df = fetch_data(ticker, period=period)
-            if stock_df is None or stock_df.empty:
-                continue
-            result["market_corr"] = compute_market_correlation(stock_df, index_df)
         except Exception as exc:
-            logger.warning("market correlation: failed for %s: %s", ticker, exc)
+            logger.warning("enrich: fetch failed for %s: %s", ticker, exc)
+            continue
+
+        if stock_df is None or stock_df.empty:
+            continue
+
+        # Beta of the benchmark against itself carries no information.
+        if index_df is not None and ticker != benchmark:
+            try:
+                result["market_corr"] = compute_market_correlation(stock_df, index_df)
+            except Exception as exc:
+                logger.warning("enrich: correlation failed for %s: %s", ticker, exc)
+
+        try:
+            weekly = analyze_weekly(stock_df)
+            result["weekly"] = weekly
+            result["confluence"] = compute_confluence(result, weekly)
+        except Exception as exc:
+            logger.warning("enrich: weekly analysis failed for %s: %s", ticker, exc)
+
+        try:
+            patterns = detect_all_patterns(stock_df)
+            result["patterns"] = [
+                {
+                    "name": p.pattern_type.value,
+                    "confidence": p.confidence,
+                    "breakout": p.breakout_idx is not None,
+                    "notes": p.notes,
+                }
+                for p in patterns
+            ]
+        except Exception as exc:
+            logger.warning("enrich: pattern detection failed for %s: %s", ticker, exc)
 
 
 def verify_smtp_login(smtp_config: SmtpConfig) -> None:
@@ -926,7 +1012,7 @@ def _run_report_now() -> None:
         signal_period=9,
     )
 
-    enrich_with_market_correlation(results)
+    enrich_results(results)
 
     # Market trend is a nice-to-have: a failure here must not cost us the
     # per-ticker report, which is the part that actually drives decisions.

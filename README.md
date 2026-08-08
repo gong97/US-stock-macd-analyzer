@@ -12,6 +12,10 @@ static web frontend.
 - Divergence detection with buy/sell trigger generation
 - **Market trend panel** — daily + weekly MACD across SPY / QQQ / DIA / IWM,
   combined into one weighted verdict
+- **Weekly confluence** — weekly-timeframe MACD per ticker, flagging whether a
+  daily signal is confirmed by the weekly trend or runs counter to it
+- **Chart patterns** — 29 detectors (flags, triangles, wedges, head-and-
+  shoulders, double tops/bottoms, and more) behind an O(n) pre-screen
 - **Market correlation** — per-ticker beta, R-squared, and excess return vs SPY,
   plus a basket-level exposure summary
 - **Signal funnel diagnostics** — counts signals surviving each pipeline stage,
@@ -90,6 +94,11 @@ R-squared 18 means the index explains under a fifth of that name's recent
 variance, so the `+9.3%` is close to total return rather than clean alpha — and
 a beta from so weak a fit should not be used to scale an index forecast.
 
+**Weekly** on a ticker row reads `confirms` or `conflicts`. It answers whether
+the daily signal is moving with the weekly trend or against it — the same daily
+divergence is a continuation setup in the first case and a counter-trend bounce
+in the second, and the daily scan alone cannot tell them apart.
+
 **Signal funnel** distinguishes causes that look identical from the outside:
 few divergences means the lookback is too narrow; many divergences but all
 pending means the triggers are too strict; triggered-but-dropped means the
@@ -123,14 +132,40 @@ retention, so a surprising report can be inspected after the fact.
 | `us_macd_analyzer.py` | Core analysis pipeline and chart generation |
 | `signal_detector.py` | Six-skill scoring and signal classification |
 | `us_market_trend.py` | Broad-market index MACD, daily + weekly |
+| `us_macd_weekly.py` | Weekly-timeframe MACD and daily/weekly confluence |
 | `us_market_correlation.py` | Beta / R-squared / excess return vs SPY |
 | `us_signal_funnel.py` | Funnel diagnostics and the freshness window |
 | `us_email_render.py` | HTML email rendering |
 | `us_macd_webapp.py` | HTTP server, scheduler, and email report runner |
+| `pattern_recognition/` | 29 chart-pattern detectors with pre-screen and adjudication |
 | `backtester.py` | Backtesting engine and report export |
 | `tickers.txt` | Default ticker list |
 | `webapp/` | Static frontend files |
 | `tests/` | Unit, integration, and property-based tests |
+
+### Weekly confluence
+
+The daily scan cannot distinguish a bullish divergence that continues a weekly
+uptrend from one that is a bounce inside a weekly downtrend — it reports both
+as the same signal. `us_macd_weekly.py` resamples the same daily bars to weekly
+and compares the two, marking each ticker `confirmed` (timeframes agree),
+`conflicting` (counter-trend), or `neutral`.
+
+### Chart patterns
+
+`pattern_recognition/` detects 29 formations — bullish and bearish
+continuations plus top and bottom reversals. An O(n) pre-screen skips detectors
+whose preconditions cannot hold, so most tickers run only a handful. When
+bullish and bearish patterns both fire, an adjudication layer keeps the
+dominant side, or keeps everything when neither side has a clear edge.
+
+Nine detectors with the strongest published completion rates are enabled by
+default. Any detector can be toggled with an environment variable of the same
+name, e.g. `DETECT_RISING_WEDGE=true`.
+
+This package was ported from the A-share analyzer and its inline commentary is
+still in Chinese; the strings it emits are English. See
+`tests/test_repository_hygiene.py` for the rule that enforces the split.
 
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
@@ -138,6 +173,8 @@ configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 ## Conventions
 
 - Source, UI text, and report output are ASCII/English only, enforced by
-  `tests/test_repository_hygiene.py`.
+  `tests/test_repository_hygiene.py`. The one exemption is inline commentary in
+  `pattern_recognition/patterns/`, which keeps its original Chinese; the strings
+  those detectors emit are still held to the English-only rule.
 - Market data comes from yfinance; there is no akshare dependency (also
   enforced by the hygiene tests).
