@@ -306,6 +306,35 @@ Two A-share mechanisms were deliberately dropped: the limit-up entry mask and
 the suspension-gap label filter. Both address market structure with no US
 equivalent.
 
+### Walk-forward evaluation
+
+```bash
+python us_walk_forward.py                                    # 3-month steps
+python us_walk_forward.py --step-months 6 --max-windows 4    # quicker pass
+```
+
+A single train/test split cannot separate a real signal from a lucky quarter.
+This cuts the timeline into successive windows, trains an independent model in
+each, and evaluates only on subsequent unseen data — producing a Rank IC
+series rather than one number.
+
+Two readings, two decisions:
+
+- **Across windows** — a downward trend means the market is changing and the
+  feature-to-return relationship is drifting.
+- **Within a window** — first half versus second half of the test segment
+  bounds how long a trained model stays useful, which sets the retraining
+  interval.
+
+The report states a t-statistic alongside the mean, because "weak signal" and
+"no evidence of signal" call for different responses and a mean alone cannot
+tell them apart. Note that each window trains a full model, so a 3-month step
+over several years takes hours; `--max-windows` bounds it.
+
+Features, label, universe, LGB parameters and the IC computation are imported
+from `us_train_qlib_model.py` rather than reimplemented, so the two cannot
+drift apart.
+
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 
