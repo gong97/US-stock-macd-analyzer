@@ -1,0 +1,9 @@
+artifact_location: file:C:\Users\gong_\Python\US-stock-macd-analyzer\mlruns/475297341208490523
+creation_time: 1786235361445
+effective_trace_archival_retention: null
+experiment_id: '475297341208490523'
+last_update_time: 1786235361445
+lifecycle_stage: active
+name: Experiment
+trace_location: null
+workspace: default

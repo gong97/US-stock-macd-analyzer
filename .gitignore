@@ -38,3 +38,8 @@ scripts/dump_bin.py
 
 # Scheduled-task run logs and the last-session marker
 logs/
+
+# Model artifacts: rebuilt by us_train_qlib_model.py, too large for git
+pred.pkl
+model_us.pkl
+train.metrics.json

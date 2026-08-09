@@ -63,6 +63,21 @@ DUMP_BIN_URL = (
 
 DEFAULT_START = "2015-01-01"
 
+# Benchmark ETFs, downloaded alongside the constituents but kept out of the
+# tradable universe.
+#
+# Relative-to-market features (beta, residual volatility) reference the
+# benchmark through Qlib's ChangeInstrument, which resolves against whatever
+# is in the binary store. If SPY is absent the expression still compiles and
+# silently returns NaN for every row -- a whole feature block quietly missing
+# rather than an error. So they are downloaded here, and excluded from
+# instruments/sp500.txt so no model can try to rank them.
+BENCHMARKS: list[tuple[str, str]] = [
+    ("SPY", "SPDR S&P 500 ETF"),
+    ("QQQ", "Invesco QQQ Trust"),
+    ("IWM", "iShares Russell 2000 ETF"),
+]
+
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -240,7 +255,10 @@ def write_csvs(frames: dict, source_dir: Path) -> int:
 
 
 def write_instruments(
-    frames: dict, pairs: list[tuple[str, str]], qlib_dir: Path
+    frames: dict,
+    pairs: list[tuple[str, str]],
+    qlib_dir: Path,
+    benchmarks: set[str] | None = None,
 ) -> None:
     """Write instruments/sp500.txt: symbol, first date, last date, tab-separated.
 
@@ -256,24 +274,43 @@ def write_instruments(
     instruments_dir = qlib_dir / "instruments"
     instruments_dir.mkdir(parents=True, exist_ok=True)
 
-    names = dict(pairs)
-    lines = []
+    benchmarks = benchmarks or set()
+
+    def line_for(symbol: str, frame) -> str:
+        return (
+            f"{symbol}\t{frame.index[0].strftime('%Y-%m-%d')}"
+            f"\t{frame.index[-1].strftime('%Y-%m-%d')}"
+        )
+
+    tradable = []
+    benchmark_lines = []
 
     for symbol, frame in sorted(frames.items()):
         if frame.empty:
             continue
-        first = frame.index[0].strftime("%Y-%m-%d")
-        last = frame.index[-1].strftime("%Y-%m-%d")
-        lines.append(f"{symbol}\t{first}\t{last}")
+        if symbol in benchmarks:
+            benchmark_lines.append(line_for(symbol, frame))
+        else:
+            tradable.append(line_for(symbol, frame))
 
-    (instruments_dir / "sp500.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    # "all" is the default market for most Qlib examples.
-    (instruments_dir / "all.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # sp500 is the tradable universe: benchmarks are excluded so a model
+    # cannot rank an ETF against the constituents it is built from.
+    (instruments_dir / "sp500.txt").write_text(
+        "\n".join(tradable) + "\n", encoding="utf-8"
+    )
+
+    # "all" includes the benchmarks. ChangeInstrument resolves against the
+    # binary store rather than an instruments file, so this is for
+    # convenience and inspection rather than a requirement.
+    (instruments_dir / "all.txt").write_text(
+        "\n".join(tradable + benchmark_lines) + "\n", encoding="utf-8"
+    )
 
     logger.info(
-        "wrote instruments/sp500.txt and all.txt (%d symbols, e.g. %s)",
-        len(lines),
-        names.get(sorted(frames)[0], sorted(frames)[0]) if frames else "n/a",
+        "wrote instruments/sp500.txt (%d tradable) and all.txt (%d incl. %d benchmarks)",
+        len(tradable),
+        len(tradable) + len(benchmark_lines),
+        len(benchmark_lines),
     )
 
 
@@ -427,15 +464,30 @@ def main() -> int:
             pairs = pairs[: args.limit]
             logger.info("limited to %d symbols", len(pairs))
 
-        symbols = [ticker for ticker, _ in pairs]
+        # Benchmarks ride along with the constituents so the relative-to-market
+        # features have something to reference.
+        benchmark_symbols = {ticker for ticker, _ in BENCHMARKS}
+        constituents = [t for t, _ in pairs if t not in benchmark_symbols]
+        symbols = constituents + sorted(benchmark_symbols)
+
         frames = fetch_prices(symbols, start=args.start, end=args.end)
 
         if not frames:
             logger.error("no price data downloaded")
             return 1
 
+        missing = benchmark_symbols - set(frames)
+        if missing:
+            # Not fatal, but it would leave the beta features NaN everywhere,
+            # so it must be loud rather than discovered during training.
+            logger.warning(
+                "benchmark(s) missing from download: %s -- "
+                "relative-to-market features will be NaN",
+                ", ".join(sorted(missing)),
+            )
+
         write_csvs(frames, source_dir)
-        write_instruments(frames, pairs, qlib_dir)
+        write_instruments(frames, pairs + BENCHMARKS, qlib_dir, benchmark_symbols)
 
     if args.steps in ("all", "dump"):
         if not source_dir.is_dir() or not any(source_dir.glob("*.csv")):

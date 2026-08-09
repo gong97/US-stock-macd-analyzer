@@ -269,6 +269,43 @@ cross-sectional rank correlation of 20-day momentum against the current day
 is 0.95 after one day but 0.68 after five. A week-old ranking is a
 meaningfully different ranking.
 
+SPY, QQQ and IWM are downloaded alongside the constituents but excluded from
+`instruments/sp500.txt`. The relative-to-market features reference the
+benchmark through `ChangeInstrument`, which resolves against the binary store
+— if SPY is absent the expression still compiles and returns NaN for every
+row, losing a whole feature block without an error.
+
+### Model training
+
+```bash
+python us_train_qlib_model.py                       # monthly retrain
+python us_train_qlib_model.py --train-start 2018-01-01 --pred-days 60
+```
+
+Trains LightGBM to rank the S&P 500 cross-section. Artifacts: `pred.pkl`
+(test-window predictions), `model_us.pkl`, and `train.metrics.json` with
+IC / Rank IC / ICIR per segment plus the config that produced them.
+
+`us_qlib_handler.py` extends Alpha158 with 31 further features — SEPA trend
+template, VCP volatility contraction, volume behaviour, and beta / residual
+volatility against SPY. Ported from the A-share handler; the expressions are
+pure OHLCV geometry, so only the benchmark changed.
+
+**Read Rank IC, not IC.** `CSRankNorm` turns the label into a daily
+cross-sectional rank, so the model outputs a rank score rather than a return.
+As a rough convention for daily equity models: below 0.02 is noise, 0.03–0.05
+is usable, above 0.05 is strong.
+
+**Why the embargo gaps matter.** The label looks 10 sessions forward, so a
+sample dated *t* depends on prices through roughly *t+14* calendar days.
+Without a gap between segments, the last training samples are computed from
+prices inside the validation window and every metric downstream is inflated —
+silently, since nothing raises. `--embargo-days` defaults to 30.
+
+Two A-share mechanisms were deliberately dropped: the limit-up entry mask and
+the suspension-gap label filter. Both address market structure with no US
+equivalent.
+
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 
