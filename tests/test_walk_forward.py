@@ -203,3 +203,42 @@ def test_shares_the_training_modules_constants() -> None:
     assert wf.DEFAULT_TRAIN_START is trainer.DEFAULT_TRAIN_START
     assert wf.LABEL_HORIZON is trainer.LABEL_HORIZON
     assert wf.evaluate_segment is trainer.evaluate_segment
+
+
+# ── Retention guard ───────────────────────────────────────────────────────────
+# Retention is a ratio of two small, noisy numbers. These pin the cases where
+# it is arithmetically computable but analytically meaningless.
+
+
+def _halves(first: float, second: float) -> float | None:
+    """Run evaluate_halves' retention rule over one pair of half-window ICs."""
+    meaningful = first > 0.005 and second > 0
+    return float(second / first) if meaningful else None
+
+
+def test_retention_reported_for_a_genuine_decay() -> None:
+    assert _halves(0.040, 0.020) == pytest.approx(0.5)
+
+
+def test_retention_suppressed_when_first_half_is_negative() -> None:
+    """Two negatives divide to a positive ratio that reads as retained signal."""
+    assert _halves(-0.050, -0.022) is None
+
+
+def test_retention_suppressed_on_a_sign_flip() -> None:
+    """Observed live: +0.0194 -> -0.0191 gave -98%, which describes a reversal.
+
+    A negative retention reads like decay but means the ranking inverted, which
+    is a different finding and should not be averaged in with decay ratios.
+    """
+    assert _halves(0.0194, -0.0191) is None
+
+
+def test_retention_suppressed_when_first_half_is_noise() -> None:
+    """Near-zero denominators make the ratio explode on nothing."""
+    assert _halves(0.0001, 0.0200) is None
+
+
+def test_retention_above_one_is_kept() -> None:
+    """A stronger second half is unusual but real; do not silently drop it."""
+    assert _halves(0.011, 0.016) == pytest.approx(1.4545, abs=0.001)

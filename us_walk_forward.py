@@ -309,12 +309,19 @@ def evaluate_halves(model, dataset, test_start: str, test_end: str) -> dict | No
     }
 
     if first_ic is not None and second_ic is not None:
-        # Retention is only meaningful when the first half was positive.
-        # Dividing two negatives yields a flattering ratio that describes
-        # nothing, so it is left out rather than reported misleadingly.
-        result["retention"] = (
-            float(second_ic / first_ic) if first_ic > 0 else None
-        )
+        # Retention answers "how much of the signal survived", so it only means
+        # anything when there was a signal to survive and it kept its sign.
+        #
+        #   first half negative  -> nothing to retain; two negatives divide to
+        #                           a flattering positive ratio
+        #   sign flip            -> the ratio is negative, which reads as decay
+        #                           but actually describes a reversal
+        #   first half near zero -> the ratio explodes on noise
+        #
+        # Observed live: a window with halves +0.0194 and -0.0191 produced
+        # -98%, which is arithmetically right and analytically meaningless.
+        meaningful = first_ic > 0.005 and second_ic > 0
+        result["retention"] = float(second_ic / first_ic) if meaningful else None
         logger.info(
             "    shelf life: first half Rank IC=%+.4f  second=%+.4f  retention=%s",
             first_ic,
