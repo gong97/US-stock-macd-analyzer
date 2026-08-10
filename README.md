@@ -335,6 +335,36 @@ Features, label, universe, LGB parameters and the IC computation are imported
 from `us_train_qlib_model.py` rather than reimplemented, so the two cannot
 drift apart.
 
+### ML confirmation in the daily report
+
+`us_qlib_predictor.py` reads the trained model's predictions and turns them
+into cross-sectional percentile ranks; `apply_ml_confirmation` in
+`signal_detector.py` lets that rank adjust a technical signal by one point:
+top quintile confirms, bottom quintile downgrades, the middle 60% is left
+alone.
+
+Two rules bound what the model is allowed to do:
+
+- **It cannot create a signal.** A composite score of 0 stays 0 no matter how
+  highly ranked the name is. A cross-sectional rank always has a top quintile,
+  including on days when nothing is worth buying — without this rule the
+  report would surface five names every day regardless of the tape.
+- **Danger overrides it.** High relative volume in a high zone blocks the
+  trade, and a model that never saw that risk does not get to overrule it.
+
+Ranks are computed over the model's full prediction universe, not just the
+watchlist: the model was trained to rank 3,000 names, so a percentile taken
+over 20 tickers is a different statistic than the one it learned.
+
+Entirely optional. With no `pred_broad.pkl`, or one older than
+`ML_MAX_PRED_AGE_DAYS` (30), the report runs technical-only and says
+`ml_unavailable` — which is the honest description, not an error.
+
+```bash
+python us_train_qlib_model.py --market broad --eval-market sp500 \
+    --output pred_broad.pkl        # refresh the predictions the report reads
+```
+
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
 

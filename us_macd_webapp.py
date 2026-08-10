@@ -593,6 +593,19 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                 if result.get("market_corr")
                 else None,
                 "earnings_warning": bool(result.get("earnings_warning")),
+                "ml_rank": (
+                    f"{result['ml_rank']:.0%}"
+                    if isinstance(result.get("ml_rank"), (int, float))
+                    else None
+                ),
+                "ml_rank_label": result.get("ml_rank_label"),
+                "ml_status": result.get("ml_status"),
+                "final_score": (
+                    f"{result['final_score']:.2f}"
+                    if isinstance(result.get("final_score"), (int, float))
+                    else None
+                ),
+                "final_signal_label": result.get("final_signal_label"),
                 "confluence": (result.get("confluence") or {}).get("strength"),
                 "confluence_note": (result.get("confluence") or {}).get("note"),
                 "weekly_phrase": weekly_phrase(result["weekly"])
@@ -864,6 +877,58 @@ def send_email_report(
                 logger.warning("send_email_report: failed to remove temp PDF %s", pdf_report_path)
 
 
+def enrich_with_ml_ranks(results: list[dict]) -> None:
+    """Attach the model's cross-sectional rank and its verdict, in place.
+
+    Separate from enrich_results because this is a batch operation: one file
+    read, ranked across the whole prediction universe at once, rather than
+    per-ticker work.
+
+    Entirely optional. With no trained model the report is unchanged except
+    that ml_status reads "ml_unavailable", which is the honest description --
+    not an error, just no opinion.
+    """
+    from signal_detector import apply_ml_confirmation, final_signal_label
+    from us_qlib_predictor import describe_rank, get_ml_ranks
+
+    tickers = [r["ticker"] for r in results if r.get("ticker") and not r.get("error")]
+    if not tickers:
+        return
+
+    try:
+        ranks = get_ml_ranks(tickers)
+    except Exception as exc:
+        logger.warning("ML ranking failed: %s", exc)
+        ranks = {}
+
+    if ranks:
+        logger.info("ML ranks available for %d/%d tickers", len(ranks), len(tickers))
+    else:
+        logger.info("no ML ranks this run; signals stay technical-only")
+
+    for result in results:
+        if result.get("error"):
+            continue
+
+        skills = result.get("skills") or {}
+        composite = skills.get("composite_score", 0.0)
+        base_label = skills.get("signal_label", "-")
+        rank = ranks.get(result.get("ticker", ""))
+
+        final_score, adjustment, status = apply_ml_confirmation(
+            composite_score=composite, signal_label=base_label, ml_rank=rank
+        )
+
+        result["ml_rank"] = rank
+        result["ml_rank_label"] = describe_rank(rank)
+        result["ml_adjustment"] = adjustment
+        result["ml_status"] = status
+        result["final_score"] = final_score
+        result["final_signal_label"] = final_signal_label(
+            final_score, status, base_label
+        )
+
+
 def enrich_results(
     results: list[dict],
     benchmark: str = BENCHMARK_TICKER,
@@ -1013,6 +1078,7 @@ def _run_report_now() -> None:
     )
 
     enrich_results(results)
+    enrich_with_ml_ranks(results)
 
     # Market trend is a nice-to-have: a failure here must not cost us the
     # per-ticker report, which is the part that actually drives decisions.

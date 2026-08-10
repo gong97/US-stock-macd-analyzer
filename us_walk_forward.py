@@ -52,6 +52,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from us_qlib_handler import MAX_ABS_LABEL
 from us_qlib_lgb_params import LGB_PARAMS
 
 # Reuse the training script's already-settled pieces rather than restating them.
@@ -62,6 +63,7 @@ from us_train_qlib_model import (
     QLIB_DATA_DIR,
     check_data_dir,
     evaluate_segment,
+    load_market_symbols,
     set_seeds,
 )
 
@@ -189,6 +191,7 @@ def run_window(
     qlib_data_dir: str,
     market: str = "sp500",
     label_horizon: int = LABEL_HORIZON,
+    restrict_to: set[str] | None = None,
 ) -> dict | None:
     """Train one window's model and evaluate it on that window's test segment."""
     from qlib.contrib.model.gbdt import LGBModel
@@ -245,7 +248,7 @@ def run_window(
         logger.warning("window %d failed: %s", window["index"], exc)
         return None
 
-    metrics = evaluate_segment(model, dataset, "test")
+    metrics = evaluate_segment(model, dataset, "test", restrict_to=restrict_to)
     if metrics is None:
         return None
 
@@ -256,14 +259,31 @@ def run_window(
         **{k: v for k, v in metrics.items() if k != "segment"},
     }
 
-    decay = evaluate_halves(model, dataset, test_start, test_end)
+    # Score the full training universe alongside the restricted one. The model
+    # is already fitted, so this is a second scoring pass rather than a second
+    # run -- it costs seconds against the ~45 minutes the fit took, and it
+    # shows per window how much is lost by narrowing the universe rather than
+    # only in aggregate.
+    if restrict_to is not None:
+        full = evaluate_segment(model, dataset, "test")
+        if full:
+            result["full_universe"] = {
+                "rank_ic": full["rank_ic"],
+                "rank_icir": full["rank_icir"],
+                "rows": full["rows"],
+            }
+
+    decay = evaluate_halves(model, dataset, test_start, test_end, restrict_to=restrict_to)
     if decay:
         result["decay"] = decay
 
     return result
 
 
-def evaluate_halves(model, dataset, test_start: str, test_end: str) -> dict | None:
+def evaluate_halves(
+    model, dataset, test_start: str, test_end: str,
+    restrict_to: set[str] | None = None,
+) -> dict | None:
     """Split the test segment at its calendar midpoint and score each half.
 
     This is the most direct evidence of shelf life: same model, same features,
@@ -291,6 +311,17 @@ def evaluate_halves(model, dataset, test_start: str, test_end: str) -> dict | No
         label = label_frame
 
     joined = pd.DataFrame({"pred": prediction, "label": label}).dropna()
+
+    # Same restriction as the headline metric, or the two halves would
+    # describe a different universe than the window they belong to.
+    if restrict_to is not None:
+        instruments = joined.index.get_level_values("instrument")
+        joined = joined[instruments.isin(restrict_to)]
+
+    # Corrupt labels reach here through DK_I exactly as they do in
+    # evaluate_segment; see the note there.
+    joined = joined[joined["label"].abs() <= MAX_ABS_LABEL]
+
     if joined.empty:
         return None
 
@@ -480,7 +511,15 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--step-months", type=int, default=DEFAULT_STEP_MONTHS)
     parser.add_argument("--embargo-days", type=int, default=DEFAULT_EMBARGO_DAYS)
-    parser.add_argument("--market", default="sp500")
+    parser.add_argument("--market", default="sp500", help="Training universe")
+    parser.add_argument(
+        "--eval-market",
+        default=None,
+        help=(
+            "Score on this universe instead of the training one. The model "
+            "is fitted once and scored twice, so this is nearly free"
+        ),
+    )
     parser.add_argument("--label-horizon", type=int, default=LABEL_HORIZON)
     parser.add_argument("--qlib-data-dir", default=QLIB_DATA_DIR)
     parser.add_argument("--output", default="walkforward.metrics.json")
@@ -526,6 +565,19 @@ def main() -> None:
         len(windows), args.step_months, args.embargo_days,
     )
 
+    restrict_to = None
+    if args.eval_market and args.eval_market != args.market:
+        restrict_to = load_market_symbols(args.qlib_data_dir, args.eval_market)
+        if restrict_to is None:
+            logger.error(
+                "evaluation market %s has no instruments file", args.eval_market
+            )
+            sys.exit(1)
+        logger.info(
+            "evaluating on %s (%d instruments) while training on %s",
+            args.eval_market, len(restrict_to), args.market,
+        )
+
     started = datetime.now()
     results: list[dict] = []
 
@@ -535,6 +587,7 @@ def main() -> None:
             qlib_data_dir=args.qlib_data_dir,
             market=args.market,
             label_horizon=args.label_horizon,
+            restrict_to=restrict_to,
         )
         if result:
             results.append(result)
@@ -555,6 +608,7 @@ def main() -> None:
             "step_months": args.step_months,
             "embargo_days": args.embargo_days,
             "market": args.market,
+            "eval_market": args.eval_market,
             "label_horizon": args.label_horizon,
         },
         "summary": summary,

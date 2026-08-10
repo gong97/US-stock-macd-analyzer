@@ -1,0 +1,225 @@
+"""Bridge between the trained Qlib model and the daily MACD report.
+
+Reads the predictions written by us_train_qlib_model.py and turns them into
+per-ticker cross-sectional ranks the signal layer can act on.
+
+Why ranks rather than the raw score: the label goes through CSRankNorm during
+training, so the model outputs a relative ordering, not a predicted return.
+A raw score of 0.03 means nothing on its own -- what it means is "this name
+ranks above that one today". Converting to a percentile makes that explicit
+and stops the number being read as an expected 3%.
+
+The model is never required. Every function degrades to "no ML opinion" when
+predictions are missing or stale, because the MACD report has to keep working
+whether or not anyone has retrained recently.
+
+Typical use:
+    from us_qlib_predictor import get_ml_ranks
+    ranks = get_ml_ranks(["AAPL", "MSFT", "NVDA"])
+    # -> {"AAPL": 0.82, "MSFT": 0.41, "NVDA": 0.97}   0 = weakest, 1 = strongest
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+logger = logging.getLogger(__name__)
+
+# Where us_train_qlib_model.py writes its predictions.
+DEFAULT_PRED_PATH = Path(
+    os.environ.get("US_QLIB_PRED_PATH", "pred_broad.pkl")
+)
+
+# Predictions older than this are ignored.
+#
+# The model ranks on features computed from recent price action, so a stale
+# file ranks names on conditions that no longer hold. Walk-forward measured
+# second-half retention at 54% over a ~5-month window, i.e. the edge roughly
+# halves within months -- 30 days keeps well inside that.
+MAX_PRED_AGE_DAYS = int(os.environ.get("ML_MAX_PRED_AGE_DAYS", "30"))
+
+# Below this many usable scores, percentile ranks are not produced.
+#
+# With 5 names the "top 20%" is one stock, and whichever it is will be called
+# a confirmation. A rank needs a real cross-section behind it to mean anything.
+MIN_RANK_UNIVERSE = int(os.environ.get("ML_MIN_RANK_UNIVERSE", "10"))
+
+
+def load_predictions(pred_path: str | Path | None = None) -> pd.Series | None:
+    """Load the prediction Series, or None if unusable.
+
+    Returns None rather than raising: an absent or stale model must degrade the
+    report to technical-only, not break it.
+    """
+    path = Path(pred_path or DEFAULT_PRED_PATH)
+
+    if not path.is_file():
+        logger.info("no ML predictions at %s; report runs technical-only", path)
+        return None
+
+    age_days = (
+        datetime.now() - datetime.fromtimestamp(path.stat().st_mtime)
+    ).days
+    if age_days > MAX_PRED_AGE_DAYS:
+        logger.warning(
+            "ML predictions are %d days old (limit %d); ignoring them. "
+            "Retrain with: python us_train_qlib_model.py --market broad",
+            age_days, MAX_PRED_AGE_DAYS,
+        )
+        return None
+
+    try:
+        prediction = pd.read_pickle(path)
+    except Exception as exc:
+        logger.warning("could not read %s: %s", path, exc)
+        return None
+
+    if isinstance(prediction, pd.DataFrame):
+        if prediction.shape[1] == 0:
+            logger.warning("%s has no columns", path)
+            return None
+        prediction = prediction.iloc[:, 0]
+
+    if not isinstance(prediction, pd.Series) or prediction.empty:
+        logger.warning("%s did not contain a usable prediction series", path)
+        return None
+
+    logger.info(
+        "loaded %d ML predictions from %s (%d days old)",
+        len(prediction), path, age_days,
+    )
+    return prediction
+
+
+def latest_scores(
+    prediction: pd.Series, symbols: list[str] | None = None
+) -> dict[str, float]:
+    """Take each symbol's most recent score from a (datetime, instrument) Series.
+
+    The prediction file spans a whole test window; only the newest row per name
+    describes today. Taking a mean over the window instead would blend a
+    ranking from three months ago into today's decision.
+    """
+    if prediction is None or prediction.empty:
+        return {}
+
+    if not isinstance(prediction.index, pd.MultiIndex):
+        logger.warning("prediction index is not (datetime, instrument)")
+        return {}
+
+    frame = prediction.rename("score").reset_index()
+    columns = {str(c).lower(): c for c in frame.columns}
+
+    datetime_col = columns.get("datetime")
+    instrument_col = columns.get("instrument")
+    if datetime_col is None or instrument_col is None:
+        logger.warning("prediction index lacks datetime/instrument levels")
+        return {}
+
+    frame = frame.dropna(subset=["score"])
+    if frame.empty:
+        return {}
+
+    latest = (
+        frame.sort_values(datetime_col)
+        .groupby(instrument_col, as_index=False)
+        .last()
+    )
+
+    scores = {
+        str(row[instrument_col]): float(row["score"])
+        for _, row in latest.iterrows()
+    }
+
+    if symbols is not None:
+        wanted = {s.strip().upper() for s in symbols}
+        scores = {k: v for k, v in scores.items() if k.upper() in wanted}
+
+    return scores
+
+
+def scores_to_percentile_ranks(
+    scores: dict[str, float], min_universe: int | None = None
+) -> dict[str, float]:
+    """Convert same-day scores into 0..1 cross-sectional ranks.
+
+    0.00 = weakest, 1.00 = strongest.
+
+    Returns {} when the universe is too small, rather than manufacturing a
+    top and bottom quintile out of a handful of names.
+    """
+    if min_universe is None:
+        min_universe = MIN_RANK_UNIVERSE
+
+    clean = {
+        symbol: float(score)
+        for symbol, score in (scores or {}).items()
+        if score is not None and np.isfinite(score)
+    }
+
+    if len(clean) < min_universe:
+        logger.warning(
+            "only %d usable ML score(s), need %d for ranking; "
+            "ML confirmation disabled for this run",
+            len(clean), min_universe,
+        )
+        return {}
+
+    series = pd.Series(clean, dtype="float64")
+
+    # Plain rank(pct=True) never reaches 0, so the weakest name would still
+    # score above the bearish threshold. This form pins min to 0 and max to 1.
+    ordinal = series.rank(method="average")
+    percentile = (ordinal - 1.0) / (len(series) - 1.0)
+
+    return {str(symbol): float(rank) for symbol, rank in percentile.items()}
+
+
+def get_ml_ranks(
+    symbols: list[str],
+    pred_path: str | Path | None = None,
+    universe_from_file: bool = True,
+) -> dict[str, float]:
+    """Return {symbol: percentile rank} for *symbols*, or {} when unavailable.
+
+    universe_from_file:
+        Rank against every name in the prediction file (the default), not just
+        the requested handful. This matters: the model was trained to rank
+        3,000 names, so a percentile computed over 20 watchlist tickers is a
+        different statistic than the one it learned. Ranking against the full
+        universe and then reading off the watchlist keeps the meaning intact --
+        and a watchlist of 20 would otherwise trip the minimum-universe floor
+        on most days.
+    """
+    prediction = load_predictions(pred_path)
+    if prediction is None:
+        return {}
+
+    if universe_from_file:
+        all_scores = latest_scores(prediction)
+        ranks = scores_to_percentile_ranks(all_scores)
+        wanted = {s.strip().upper() for s in symbols}
+        return {k: v for k, v in ranks.items() if k.upper() in wanted}
+
+    return scores_to_percentile_ranks(latest_scores(prediction, symbols))
+
+
+def describe_rank(rank: float | None) -> str:
+    """One-word reading of a percentile rank, for the report."""
+    if rank is None or not np.isfinite(rank):
+        return "n/a"
+    if rank >= 0.8:
+        return "top quintile"
+    if rank >= 0.6:
+        return "above median"
+    if rank > 0.4:
+        return "middle"
+    if rank > 0.2:
+        return "below median"
+    return "bottom quintile"

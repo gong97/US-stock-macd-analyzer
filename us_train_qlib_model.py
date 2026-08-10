@@ -170,8 +170,35 @@ def check_data_dir(qlib_data_dir: str, market: str = "sp500") -> bool:
     return True
 
 
-def evaluate_segment(model, dataset, segment: str) -> dict | None:
+def load_market_symbols(qlib_data_dir: str, market: str) -> set[str] | None:
+    """Read the symbol set for *market* from its instruments file.
+
+    Returns None when the market has no file, which the caller treats as
+    "no restriction" rather than "empty universe" -- silently scoring zero
+    names would look like a failed segment rather than a configuration error.
+    """
+    path = Path(qlib_data_dir) / "instruments" / f"{market}.txt"
+    if not path.is_file():
+        return None
+
+    return {
+        line.split("\t")[0]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    }
+
+
+def evaluate_segment(
+    model, dataset, segment: str, restrict_to: set[str] | None = None
+) -> dict | None:
     """Score one segment and return its IC statistics.
+
+    ``restrict_to`` narrows scoring to a subset of instruments without
+    retraining or rebuilding the dataset. That separates two questions a
+    single universe conflates: what the model can learn from (the training
+    cross-section) and where it is expected to work (the traded universe).
+    A model trained on 3,000 names may or may not transfer to the 500 that
+    are actually held.
 
     Rank IC is the metric that matters: the model exists to rank names, and
     CSRankNorm turns the training label into a per-day rank, so the raw
@@ -210,6 +237,27 @@ def evaluate_segment(model, dataset, segment: str) -> dict | None:
     if joined.empty:
         logger.warning("segment %s: no evaluable rows (label all NaN)", segment)
         return None
+
+    if restrict_to is not None:
+        before = len(joined)
+        instruments = joined.index.get_level_values("instrument")
+        joined = joined[instruments.isin(restrict_to)]
+
+        if joined.empty:
+            logger.error(
+                "segment %s: no rows left after restricting to the evaluation "
+                "universe -- the two universes probably do not overlap",
+                segment,
+            )
+            return None
+
+        logger.info(
+            "segment %s: scoring %d of %d rows (%d instruments in scope)",
+            segment,
+            len(joined),
+            before,
+            joined.index.get_level_values("instrument").nunique(),
+        )
 
     # MaskExtremeLabel runs in learn_processors, which does not touch the DK_I
     # (inference) labels read above, so corrupt rows arrive here intact. Rank
@@ -299,6 +347,7 @@ def train(
     valid_start: str | None = None,
     valid_end: str | None = None,
     market: str = "sp500",
+    eval_market: str | None = None,
     label_horizon: int = LABEL_HORIZON,
     model_path: Path | None = None,
     metrics_path: Path | None = None,
@@ -334,7 +383,9 @@ def train(
 
     logger.info("feature set : %s", FEATURE_SET_VERSION)
     logger.info("benchmark   : %s", BENCHMARK)
-    logger.info("market      : %s", market)
+    logger.info("market      : %s (training)", market)
+    if eval_market and eval_market != market:
+        logger.info("eval market : %s", eval_market)
     logger.info("train       : %s .. %s", train_start, train_end)
     logger.info("valid       : %s .. %s", valid_start, valid_end)
     logger.info("test        : %s .. %s", pred_start, pred_end)
@@ -408,8 +459,20 @@ def train(
         "evaluation": {},
     }
 
+    restrict_to = None
+    if eval_market and eval_market != market:
+        restrict_to = load_market_symbols(qlib_data_dir, eval_market)
+        if restrict_to is None:
+            logger.error(
+                "evaluation market %s has no instruments file; refusing to "
+                "score the full training universe under its name",
+                eval_market,
+            )
+            return False
+        metrics["eval_market"] = eval_market
+
     for segment in ("valid", "test"):
-        result = evaluate_segment(model, dataset, segment)
+        result = evaluate_segment(model, dataset, segment, restrict_to=restrict_to)
         if result:
             metrics["evaluation"][segment] = result
 
@@ -469,7 +532,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--pred-days", type=int, default=DEFAULT_PRED_DAYS)
     parser.add_argument("--valid-days", type=int, default=DEFAULT_VALID_DAYS)
     parser.add_argument("--embargo-days", type=int, default=DEFAULT_EMBARGO_DAYS)
-    parser.add_argument("--market", default="sp500")
+    parser.add_argument("--market", default="sp500", help="Training universe")
+    parser.add_argument(
+        "--eval-market",
+        default=None,
+        help=(
+            "Score on this universe instead of the training one. Answers "
+            "whether a model trained on a wide cross-section transfers to "
+            "the narrower set actually traded"
+        ),
+    )
     parser.add_argument("--label-horizon", type=int, default=LABEL_HORIZON)
     parser.add_argument("--output", default="pred.pkl")
     parser.add_argument("--model-output", default="model_us.pkl")
@@ -517,6 +589,7 @@ def main() -> None:
         output_path=Path(args.output),
         qlib_data_dir=args.qlib_data_dir,
         market=args.market,
+        eval_market=args.eval_market,
         label_horizon=args.label_horizon,
         model_path=Path(args.model_output),
         metrics_path=Path(args.metrics_output),

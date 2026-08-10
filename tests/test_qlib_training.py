@@ -474,3 +474,90 @@ def test_rank_ic_barely_moves_when_an_outlier_is_removed() -> None:
 
     assert clean_metrics and dirty_metrics
     assert abs(clean_metrics["rank_ic"] - dirty_metrics["rank_ic"]) < 0.05
+
+
+# ── Cross-universe evaluation ─────────────────────────────────────────────────
+# Training and evaluation universes are separable: a model can learn from 3,000
+# names and be judged on the 500 actually traded. Getting this wrong silently
+# reports one universe's performance under the other's name.
+
+
+def test_market_symbols_are_read_from_the_instruments_file(tmp_path) -> None:
+    instruments = tmp_path / "instruments"
+    instruments.mkdir()
+    (instruments / "sp500.txt").write_text(
+        "AAPL\t2015-01-01\t2026-01-01\nMSFT\t2015-01-01\t2026-01-01\n",
+        encoding="utf-8",
+    )
+
+    assert trainer.load_market_symbols(str(tmp_path), "sp500") == {"AAPL", "MSFT"}
+
+
+def test_missing_market_returns_none_not_empty_set(tmp_path) -> None:
+    """None means 'no restriction'; an empty set would score zero names.
+
+    The difference matters: an empty set produces a segment that looks like it
+    failed, rather than a configuration error the caller can report.
+    """
+    (tmp_path / "instruments").mkdir()
+    assert trainer.load_market_symbols(str(tmp_path), "nonexistent") is None
+
+
+def test_evaluation_restricts_to_the_named_universe() -> None:
+    """Only the in-scope instruments are scored."""
+    import numpy as np
+    import pandas as pd
+
+    days = pd.date_range("2024-01-01", periods=4, freq="B")
+    names = [f"S{i:03d}" for i in range(30)]
+    index = pd.MultiIndex.from_product([days, names], names=["datetime", "instrument"])
+
+    rng = np.random.default_rng(5)
+    predictions = pd.Series(rng.normal(size=len(index)), index=index)
+    labels = pd.Series(rng.normal(0, 0.05, len(index)), index=index)
+
+    subset = set(names[:25])
+    metrics = trainer.evaluate_segment(
+        _FakeModel(predictions), _FakeDataset(labels), "test", restrict_to=subset
+    )
+
+    assert metrics is not None
+    assert metrics["rows"] == 4 * 25, "expected only the in-scope names"
+
+
+def test_no_overlap_between_universes_is_an_error() -> None:
+    """Scoring nothing must not be reported as a result."""
+    import numpy as np
+    import pandas as pd
+
+    days = pd.date_range("2024-01-01", periods=3, freq="B")
+    names = [f"A{i}" for i in range(25)]
+    index = pd.MultiIndex.from_product([days, names], names=["datetime", "instrument"])
+
+    rng = np.random.default_rng(6)
+    predictions = pd.Series(rng.normal(size=len(index)), index=index)
+    labels = pd.Series(rng.normal(0, 0.05, len(index)), index=index)
+
+    metrics = trainer.evaluate_segment(
+        _FakeModel(predictions),
+        _FakeDataset(labels),
+        "test",
+        restrict_to={"NOTHING", "MATCHES"},
+    )
+
+    assert metrics is None
+
+
+def test_restriction_is_optional() -> None:
+    """Omitting it scores everything, preserving the original behaviour."""
+    import numpy as np
+
+    values = list(np.random.default_rng(7).normal(0, 0.05, 150))
+    predictions, labels = _scoring_frames(values)
+
+    metrics = trainer.evaluate_segment(
+        _FakeModel(predictions), _FakeDataset(labels), "test"
+    )
+
+    assert metrics is not None
+    assert metrics["rows"] == 150
