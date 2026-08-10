@@ -43,6 +43,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from us_qlib_handler import MAX_ABS_LABEL
 from us_qlib_lgb_params import LGB_PARAMS
 
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
@@ -130,8 +131,14 @@ def derive_valid_period(
     return start.strftime("%Y-%m-%d"), end.strftime("%Y-%m-%d")
 
 
-def check_data_dir(qlib_data_dir: str) -> bool:
-    """Verify the Qlib store exists and holds features and instruments."""
+def check_data_dir(qlib_data_dir: str, market: str = "sp500") -> bool:
+    """Verify the Qlib store exists and holds the requested market.
+
+    The market file is checked by name rather than assuming sp500: building a
+    different universe writes instruments/<market>.txt, and Qlib's own error
+    for a missing market is an empty instrument list rather than a failure, so
+    training would proceed on nothing.
+    """
     path = Path(qlib_data_dir)
 
     if not path.is_dir():
@@ -144,13 +151,22 @@ def check_data_dir(qlib_data_dir: str) -> bool:
             logger.error("%s is missing %s/; rebuild the dataset", path, required)
             return False
 
-    instruments = path / "instruments" / "sp500.txt"
+    instruments = path / "instruments" / f"{market}.txt"
     if not instruments.is_file():
+        available = sorted(
+            p.stem for p in (path / "instruments").glob("*.txt")
+        )
         logger.error("missing %s", instruments)
+        logger.error(
+            "available markets: %s",
+            ", ".join(available) if available else "none",
+        )
         return False
 
-    count = sum(1 for line in instruments.read_text(encoding="utf-8").splitlines() if line.strip())
-    logger.info("Qlib data OK: %s (%d instruments)", path, count)
+    count = sum(
+        1 for line in instruments.read_text(encoding="utf-8").splitlines() if line.strip()
+    )
+    logger.info("Qlib data OK: %s (market=%s, %d instruments)", path, market, count)
     return True
 
 
@@ -194,6 +210,29 @@ def evaluate_segment(model, dataset, segment: str) -> dict | None:
     if joined.empty:
         logger.warning("segment %s: no evaluable rows (label all NaN)", segment)
         return None
+
+    # MaskExtremeLabel runs in learn_processors, which does not touch the DK_I
+    # (inference) labels read above, so corrupt rows arrive here intact. Rank
+    # IC is immune -- a 1e12 outlier holds the same rank slot as a +50% one --
+    # but any metric that averages raw returns is not. One window reported a
+    # decile spread of -241,045,990,400%, which is arithmetically correct and
+    # tells you nothing.
+    #
+    # Dropped rather than clipped: a clipped value is still a fabricated
+    # return being averaged into a statistic that claims to describe reality.
+    extreme = joined["label"].abs() > MAX_ABS_LABEL
+    dropped = int(extreme.sum())
+    if dropped:
+        logger.warning(
+            "segment %s: dropped %d label(s) beyond +/-%.0f%% before scoring "
+            "(data errors, typically retroactive split adjustment)",
+            segment, dropped, MAX_ABS_LABEL * 100,
+        )
+        joined = joined[~extreme]
+
+        if joined.empty:
+            logger.warning("segment %s: nothing left after removing outliers", segment)
+            return None
 
     ic_series, rank_ic_series = calc_ic(joined["pred"], joined["label"], dropna=True)
 
@@ -309,6 +348,13 @@ def train(
     # suspensions of the A-share kind, and no daily price limits that make a
     # printed open un-buyable.
     learn_processors = [
+        # Must precede DropnaLabel: this writes the NaNs that DropnaLabel
+        # then removes. Reversed, the corrupt rows survive into training.
+        {
+            "class": "MaskExtremeLabel",
+            "module_path": "us_qlib_handler",
+            "kwargs": {"max_abs": MAX_ABS_LABEL},
+        },
         {"class": "DropnaLabel"},
         {"class": "CSRankNorm", "kwargs": {"fields_group": "label"}},
     ]
@@ -436,7 +482,7 @@ def main() -> None:
     args = parse_args()
     set_seeds()
 
-    if not check_data_dir(args.qlib_data_dir):
+    if not check_data_dir(args.qlib_data_dir, args.market):
         sys.exit(1)
 
     train_end = args.train_end or default_train_end(

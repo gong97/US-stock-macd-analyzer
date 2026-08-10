@@ -14,7 +14,11 @@ place negative Ref is legitimate is the label.
 
 from __future__ import annotations
 
+import logging
+
 from qlib.contrib.data.handler import Alpha158
+
+logger = logging.getLogger(__name__)
 
 # Bump this whenever the feature set changes. Two training runs with different
 # feature sets are not comparable, and without a version stamp in the metrics
@@ -154,6 +158,68 @@ EXTRA_FEATURES: list[tuple[str, str]] = [
         "IDX_RESIDSTD60",
     ),
 ]
+
+
+# Labels beyond this magnitude are treated as data errors, not returns.
+#
+# A 10-session forward return of +200% is possible but vanishingly rare; the
+# first broad-universe build produced one of +130,638%, from a penny stock
+# whose reverse split yfinance applied retroactively to the entry price but
+# not the exit. Under MSE that single row carries the weight of a million
+# ordinary ones, so the model optimises for reproducing corrupt data.
+#
+# The A-share pipeline has the same guard as ANOMALY_MULTIPLE. It was dropped
+# during the port as limit-up machinery, which was a misreading: price limits
+# are China-specific, but bad split adjustment is universal.
+MAX_ABS_LABEL = 2.0
+
+
+class MaskExtremeLabel:
+    """Blank out labels whose magnitude marks them as corrupt.
+
+    Set to NaN rather than clipped: a clipped +200% is still a strong buy
+    signal the model will chase, whereas NaN removes the row via DropnaLabel.
+    An unexplained extreme is not information, so it should not vote.
+
+    Must run before DropnaLabel in learn_processors, or the NaNs it writes
+    survive into training.
+    """
+
+    def __init__(self, max_abs: float = MAX_ABS_LABEL, fields_group: str = "label"):
+        self.max_abs = float(max_abs)
+        self.fields_group = fields_group
+
+    def fit(self, df=None):
+        pass
+
+    def is_for_infer(self) -> bool:
+        # Inference has no label to mask, and returning True would make Qlib
+        # apply this to the prediction path where it makes no sense.
+        return False
+
+    def readonly(self) -> bool:
+        return False
+
+    def __call__(self, df):
+        from qlib.data.dataset.processor import get_group_columns
+
+        columns = get_group_columns(df, self.fields_group)
+        if columns is None or len(columns) == 0:
+            return df
+
+        subset = df[columns]
+        extreme = subset.abs() > self.max_abs
+        count = int(extreme.to_numpy().sum())
+
+        if count:
+            logger.warning(
+                "masked %d label(s) beyond +/-%.0f%% as data errors",
+                count,
+                self.max_abs * 100,
+            )
+            df[columns] = subset.mask(extreme)
+
+        return df
 
 
 class Alpha158US(Alpha158):

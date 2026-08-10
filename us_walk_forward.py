@@ -194,7 +194,7 @@ def run_window(
     from qlib.contrib.model.gbdt import LGBModel
     from qlib.data.dataset import DatasetH
 
-    from us_qlib_handler import Alpha158US
+    from us_qlib_handler import MAX_ABS_LABEL, Alpha158US
 
     train_start, train_end = window["train"]
     test_start, test_end = window["test"]
@@ -214,6 +214,13 @@ def run_window(
             label_horizon=label_horizon,
             label_mode="return",
             learn_processors=[
+                # Before DropnaLabel: masks corrupt labels so DropnaLabel
+                # removes them. See MaskExtremeLabel for why this exists.
+                {
+                    "class": "MaskExtremeLabel",
+                    "module_path": "us_qlib_handler",
+                    "kwargs": {"max_abs": MAX_ABS_LABEL},
+                },
                 {"class": "DropnaLabel"},
                 {"class": "CSRankNorm", "kwargs": {"fields_group": "label"}},
             ],
@@ -490,7 +497,7 @@ def main() -> None:
     args = parse_args()
     set_seeds()
 
-    if not check_data_dir(args.qlib_data_dir):
+    if not check_data_dir(args.qlib_data_dir, args.market):
         sys.exit(1)
 
     import qlib

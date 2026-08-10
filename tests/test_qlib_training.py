@@ -287,3 +287,190 @@ def test_complete_data_dir_passes(tmp_path) -> None:
         "AAPL\t2015-01-01\t2026-01-01\n", encoding="utf-8"
     )
     assert trainer.check_data_dir(str(tmp_path)) is True
+
+
+# ── Extreme label masking ─────────────────────────────────────────────────────
+# A +130,638% 10-day label came out of the first broad build: a penny stock's
+# reverse split, applied by yfinance to the entry price but not the exit.
+# Under MSE one such row outweighs a million ordinary ones.
+
+
+def _label_frame(values: list[float]) -> "pd.DataFrame":
+    import pandas as pd
+
+    index = pd.MultiIndex.from_product(
+        [pd.date_range("2024-01-01", periods=len(values), freq="B"), ["AAPL"]],
+        names=["datetime", "instrument"],
+    )
+    return pd.DataFrame(
+        {("label", "RET10"): values}, index=index
+    )
+
+
+def test_extreme_labels_are_masked() -> None:
+    from us_qlib_handler import MaskExtremeLabel
+
+    frame = _label_frame([0.05, 1306.0, -0.10, 3.5])
+    result = MaskExtremeLabel(max_abs=2.0)(frame)
+    column = result[("label", "RET10")]
+
+    assert column.isna().sum() == 2, "both out-of-range values must be masked"
+    assert column.iloc[0] == pytest.approx(0.05)
+    assert column.iloc[2] == pytest.approx(-0.10)
+
+
+def test_masking_uses_nan_not_clipping() -> None:
+    """A clipped +200% still reads as the strongest buy in the cross-section.
+
+    NaN removes the row instead, which is right: an unexplained extreme is
+    not information.
+    """
+    from us_qlib_handler import MaskExtremeLabel
+
+    result = MaskExtremeLabel(max_abs=2.0)(_label_frame([500.0]))
+    value = result[("label", "RET10")].iloc[0]
+
+    assert value != value, "expected NaN, not a clipped value"
+
+
+def test_plausible_labels_pass_through() -> None:
+    from us_qlib_handler import MaskExtremeLabel
+
+    values = [0.15, -0.22, 0.03, -0.08, 1.5]
+    result = MaskExtremeLabel(max_abs=2.0)(_label_frame(values))
+
+    assert result[("label", "RET10")].notna().all()
+
+
+def test_mask_is_not_applied_at_inference() -> None:
+    """There is no label to mask when predicting."""
+    from us_qlib_handler import MaskExtremeLabel
+
+    assert MaskExtremeLabel().is_for_infer() is False
+
+
+def test_default_threshold_admits_real_moves_but_not_corruption() -> None:
+    """+200% in 10 sessions is rare but real; +13,000% is a data error."""
+    from us_qlib_handler import MAX_ABS_LABEL
+
+    assert 1.0 <= MAX_ABS_LABEL <= 5.0
+
+
+def test_mask_runs_before_dropna_in_the_training_config() -> None:
+    """Order matters: reversed, the NaNs this writes survive into training."""
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1] / "us_train_qlib_model.py"
+    ).read_text(encoding="utf-8")
+
+    assert source.index("MaskExtremeLabel") < source.index('"class": "DropnaLabel"')
+
+
+# ── Outlier handling in evaluation ────────────────────────────────────────────
+# MaskExtremeLabel runs in learn_processors and does not touch the DK_I labels
+# evaluate_segment reads, so corrupt rows reach scoring intact. One walk-forward
+# window reported a decile spread of -241,045,990,400% from exactly this.
+
+
+class _FakeModel:
+    def __init__(self, predictions):
+        self._predictions = predictions
+
+    def predict(self, dataset, segment):
+        return self._predictions
+
+
+class _FakeDataset:
+    def __init__(self, labels):
+        self._labels = labels
+
+    def prepare(self, segment, col_set, data_key):
+        import pandas as pd
+
+        return pd.DataFrame({"LABEL0": self._labels})
+
+
+def _scoring_frames(labels: list[float]):
+    """Build prediction/label pairs across enough names per day to score."""
+    import numpy as np
+    import pandas as pd
+
+    days = pd.date_range("2024-01-01", periods=5, freq="B")
+    names = [f"S{i:03d}" for i in range(len(labels) // 5)]
+    index = pd.MultiIndex.from_product([days, names], names=["datetime", "instrument"])
+
+    rng = np.random.default_rng(0)
+    predictions = pd.Series(rng.normal(size=len(index)), index=index)
+    return predictions, pd.Series(labels[: len(index)], index=index)
+
+
+def test_corrupt_labels_are_dropped_before_scoring() -> None:
+    """A 1e12 label must not reach any metric that averages raw returns."""
+    import numpy as np
+
+    normal = list(np.random.default_rng(1).normal(0, 0.05, 150))
+    normal[7] = 1306.0          # the DFNS-style reverse-split artifact
+    predictions, labels = _scoring_frames(normal)
+
+    metrics = trainer.evaluate_segment(
+        _FakeModel(predictions), _FakeDataset(labels), "test"
+    )
+
+    assert metrics is not None
+    spread = metrics["top_bottom_decile_spread"]
+    assert abs(spread) < 1.0, f"decile spread {spread} still reflects the outlier"
+
+
+def test_clean_labels_are_left_alone() -> None:
+    import numpy as np
+
+    clean = list(np.random.default_rng(2).normal(0, 0.05, 150))
+    predictions, labels = _scoring_frames(clean)
+
+    metrics = trainer.evaluate_segment(
+        _FakeModel(predictions), _FakeDataset(labels), "test"
+    )
+
+    assert metrics is not None
+    assert metrics["rows"] == 150, "no rows should be dropped from clean data"
+
+
+def test_outlier_removal_is_reported(caplog) -> None:
+    """Silent removal would hide a data-quality problem worth knowing about."""
+    import numpy as np
+
+    values = list(np.random.default_rng(3).normal(0, 0.05, 150))
+    values[3] = 500.0
+    predictions, labels = _scoring_frames(values)
+
+    with caplog.at_level("WARNING"):
+        trainer.evaluate_segment(_FakeModel(predictions), _FakeDataset(labels), "test")
+
+    assert any("dropped" in record.message for record in caplog.records)
+
+
+def test_rank_ic_barely_moves_when_an_outlier_is_removed() -> None:
+    """Confirms the walk-forward conclusion was not contaminated.
+
+    Rank IC is a rank correlation, so a 1e12 value occupies the same slot as
+    a +50% one. This is why the +0.0238 mean survived a window whose decile
+    spread was garbage.
+    """
+    import numpy as np
+
+    base = list(np.random.default_rng(4).normal(0, 0.05, 150))
+    corrupted = list(base)
+    corrupted[11] = 1e6
+
+    clean_metrics = trainer.evaluate_segment(
+        _FakeModel(_scoring_frames(base)[0]), _FakeDataset(_scoring_frames(base)[1]), "test"
+    )
+    dirty_metrics = trainer.evaluate_segment(
+        _FakeModel(_scoring_frames(corrupted)[0]),
+        _FakeDataset(_scoring_frames(corrupted)[1]),
+        "test",
+    )
+
+    assert clean_metrics and dirty_metrics
+    assert abs(clean_metrics["rank_ic"] - dirty_metrics["rank_ic"]) < 0.05

@@ -48,3 +48,14 @@ train.metrics.json
 mlruns/
 walkforward.metrics.json
 wf.log
+
+# Experiment artifacts: regenerated from the local dataset by the training
+# and walk-forward scripts, and too large / too transient for git.
+metrics_*.json
+walkforward_broad.json
+pred_*.pkl
+model_*.pkl
+broad_build*.log
+train_broad*.log
+train_h*.log
+wf_broad.log

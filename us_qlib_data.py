@@ -11,17 +11,26 @@ The downstream format is unchanged, so `dump_bin.py` and everything above it
 in Qlib work exactly as documented.
 
 Pipeline:
-    1. Resolve the S&P 500 constituent list
+    1. Resolve the universe (S&P 500 constituents, or every listed common
+       stock trimmed to the most liquid N)
     2. Batch-download OHLCV via yfinance (threaded, ~1 min for 500 names)
     3. Write per-symbol CSVs in the layout dump_bin.py expects
-    4. Write instruments/sp500.txt, which Qlib has no prebuilt equivalent of
+    4. Write instruments/<market>.txt, which Qlib has no prebuilt equivalent of
     5. Invoke dump_bin.py to produce the binary store
 
 Usage:
     python us_qlib_data.py --steps all
+    python us_qlib_data.py --steps all --universe broad --top-n 3000
     python us_qlib_data.py --steps fetch --start 2015-01-01
     python us_qlib_data.py --steps dump
     python us_qlib_data.py --steps verify
+
+Two universes:
+    sp500  ~500 index constituents. Small cross-section: on a given day the
+           top decile is 50 names, so the ranking is noisy.
+    broad  every listed common stock, ranked by median dollar volume and cut
+           to --top-n. Approximates Russell 3000, whose exact membership is a
+           licensed product with no dependable free source.
 """
 
 from __future__ import annotations
@@ -142,6 +151,148 @@ def fetch_sp500_constituents() -> list[tuple[str, str]]:
     raise RuntimeError("could not resolve S&P 500 constituents from any source")
 
 
+# Security-name fragments that mark a listing as something other than common
+# stock. Warrants and units in particular trade thinly and erratically, and
+# their price series would be noise in a cross-sectional ranking model.
+_NON_COMMON_MARKERS = (
+    "Warrant", "Preferred", "Right", " Unit", "Units", "Depositary",
+    "% Note", "% Senior", "when-issued", "Convertible", "Trust Preferred",
+)
+
+
+def fetch_broad_universe(limit: int | None = None) -> list[tuple[str, str]]:
+    """Return every listed US common stock, from the NASDAQ symbol directory.
+
+    Used instead of an exact Russell 3000 membership list, which is a licensed
+    product with no reliable free source -- iShares' IWV holdings endpoint now
+    returns HTML rather than CSV. Russell itself ranks by market cap, so
+    downloading a wide net and trimming by traded value approximates it well
+    enough for a research universe, and avoids depending on a scrape that
+    breaks silently.
+
+    The NASDAQ FTP files cover every US listing and carry the flags needed to
+    drop ETFs, test issues, warrants and units. What survives is roughly 5,700
+    common stocks; `--limit`, applied after the liquidity ranking in main(),
+    is what cuts that to a workable size.
+    """
+    import pandas as pd
+
+    symbols: dict[str, str] = {}
+
+    for listing in ("nasdaqtraded", "otherlisted"):
+        url = f"ftp://ftp.nasdaqtrader.com/SymbolDirectory/{listing}.txt"
+        try:
+            frame = pd.read_csv(url, sep="|")
+        except Exception as exc:
+            logger.warning("symbol directory %s failed: %s", listing, exc)
+            continue
+
+        frame = frame.rename(columns={"ACT Symbol": "Symbol"})
+
+        for _, row in frame.iterrows():
+            symbol = str(row.get("Symbol", "")).strip()
+            if not symbol or symbol == "nan":
+                continue
+            if str(row.get("ETF", "N")).strip() == "Y":
+                continue
+            if str(row.get("Test Issue", "N")).strip() == "Y":
+                continue
+
+            name = str(row.get("Security Name", ""))
+            if any(marker in name for marker in _NON_COMMON_MARKERS):
+                continue
+
+            # Real tickers are 1-5 letters, optionally with a class suffix.
+            # Anything else is a structured product yfinance will not resolve.
+            if len(symbol) > 5 or not symbol.replace("-", "").isalpha():
+                continue
+
+            symbols[symbol] = name.replace(" Common Stock", "").strip()[:60]
+
+    if not symbols:
+        raise RuntimeError("could not resolve a broad universe from any source")
+
+    pairs = sorted(symbols.items())
+    logger.info("broad universe: %d common stocks before liquidity filter", len(pairs))
+
+    if limit:
+        pairs = pairs[:limit]
+
+    return pairs
+
+
+def rank_by_liquidity(
+    frames: dict, top_n: int, min_days: int = 500, min_price: float = 5.0
+) -> dict:
+    """Keep the *top_n* symbols by median dollar volume.
+
+    This is the step that turns "every listing" into a research universe, and
+    it does the work an index membership list would: Russell ranks by market
+    cap, which correlates strongly with traded value.
+
+    Two things get filtered here that a name-based filter cannot catch:
+    pre-revenue SPACs, which pass every structural check but trade a few
+    thousand dollars a day, and recent IPOs with too little history for the
+    250-day features to warm up.
+
+    Dollar volume rather than share volume: a $3 stock trading a million
+    shares is not as liquid as a $300 stock trading a hundred thousand, and
+    only the dollar figure says which one a position can actually be built in.
+
+    ``min_price`` is a separate gate because dollar volume alone does not
+    exclude penny stocks: a $0.40 name trading five million shares clears a
+    $2M threshold comfortably. The first broad build let 27 sub-$1 names into
+    the universe, two of which (DFNS, FFAI) reverse-split during the test
+    window. yfinance rescales pre-split history, so the label read entry at
+    $0.47 and exit at the post-split price -- a 10-day return of +130,638%.
+    Under MSE that single row outweighs a million ordinary ones.
+
+    Penny stocks are worth excluding on their own merits regardless: spreads
+    of 5-10% mean the modelled return is unreachable in practice.
+    """
+    scored: list[tuple[float, str]] = []
+    too_cheap = 0
+
+    for symbol, frame in frames.items():
+        if len(frame) < min_days:
+            continue
+
+        columns = {str(c).lower(): c for c in frame.columns}
+        if "close" not in columns or "volume" not in columns:
+            continue
+
+        close = frame[columns["close"]]
+        volume = frame[columns["volume"]]
+
+        # Median rather than last close: a name that spent years as a penny
+        # stock and recently spiked is still a penny stock for most of the
+        # training history the model learns from.
+        if min_price > 0 and close.tail(250).median() < min_price:
+            too_cheap += 1
+            continue
+
+        # Median over the last year, so a single squeeze does not promote an
+        # otherwise untradeable name into the universe.
+        dollar_volume = (close * volume).tail(250).median()
+        if dollar_volume and dollar_volume > 0:
+            scored.append((float(dollar_volume), symbol))
+
+    scored.sort(reverse=True)
+    kept = {symbol for _, symbol in scored[:top_n]}
+
+    if too_cheap:
+        logger.info("price filter: dropped %d name(s) under $%.2f", too_cheap, min_price)
+
+    if scored:
+        cutoff = scored[min(top_n, len(scored)) - 1][0]
+        logger.info(
+            "liquidity filter: kept %d of %d (cutoff $%.1fM median daily volume)",
+            len(kept), len(scored), cutoff / 1e6,
+        )
+
+    return {symbol: frame for symbol, frame in frames.items() if symbol in kept}
+
+
 # ── Download ──────────────────────────────────────────────────────────────────
 
 def fetch_prices(
@@ -149,26 +300,36 @@ def fetch_prices(
     start: str,
     end: str | None = None,
     batch_size: int = 100,
+    pause_seconds: float = 0.0,
+    max_retries: int = 2,
 ) -> dict:
     """Download daily OHLCV for *symbols*, returning {symbol: DataFrame}.
 
-    yfinance batches multiple symbols per request, which is far faster than the
+    yfinance batches multiple symbols per request, far faster than the
     per-symbol loop Qlib's collector uses: measured at 0.17s/symbol threaded,
-    so the S&P 500 completes in roughly a minute.
+    so the S&P 500 completes in about a minute.
+
+    Rate limiting is the hazard at scale. Downloading ~5,700 symbols triggered
+    Yahoo throttling partway through, and its failure mode is dangerous: the
+    error text says "possibly delisted; no price data found" for names like KO
+    and JNJ, which are plainly neither. Left unchecked that silently removes
+    real companies from the universe, and every downstream metric is then
+    computed on a universe nobody chose.
+
+    Two defences. Failed symbols are retried in smaller batches after a pause,
+    since throttling is transient. And a symbol that never arrives is counted
+    and reported, so a degraded download is visible rather than assumed.
     """
+    import time
+
     import pandas as pd
     import yfinance as yf
 
     end = end or date.today().isoformat()
     frames: dict = {}
 
-    for offset in range(0, len(symbols), batch_size):
-        batch = symbols[offset:offset + batch_size]
-        logger.info(
-            "downloading %d-%d of %d ...",
-            offset + 1, min(offset + batch_size, len(symbols)), len(symbols),
-        )
-
+    def download_batch(batch: list[str]) -> None:
+        """Fetch one batch, recording whatever comes back."""
         try:
             raw = yf.download(
                 batch,
@@ -181,12 +342,11 @@ def fetch_prices(
                 group_by="ticker",
             )
         except Exception as exc:
-            logger.warning("batch starting at %d failed: %s", offset, exc)
-            continue
+            logger.warning("batch of %d failed: %s", len(batch), exc)
+            return
 
         if raw is None or raw.empty:
-            logger.warning("batch starting at %d returned nothing", offset)
-            continue
+            return
 
         for symbol in batch:
             try:
@@ -196,12 +356,52 @@ def fetch_prices(
                 continue
 
             frame = frame.dropna(how="all")
-            if frame.empty:
-                continue
+            if not frame.empty:
+                frames[symbol] = frame
 
-            frames[symbol] = frame
+    for offset in range(0, len(symbols), batch_size):
+        batch = symbols[offset:offset + batch_size]
+        logger.info(
+            "downloading %d-%d of %d ...",
+            offset + 1, min(offset + batch_size, len(symbols)), len(symbols),
+        )
+        download_batch(batch)
 
+        # Throttling builds up over a long run, so an optional pause between
+        # batches keeps the request rate under Yahoo's threshold.
+        if pause_seconds:
+            time.sleep(pause_seconds)
+
+    # Retry whatever is missing. Smaller batches and a longer pause, because
+    # the first pass failing is itself evidence the rate was too high.
+    for attempt in range(1, max_retries + 1):
+        missing = [s for s in symbols if s not in frames]
+        if not missing:
+            break
+
+        logger.info(
+            "retry %d/%d for %d missing symbol(s)", attempt, max_retries, len(missing)
+        )
+        time.sleep(5 * attempt)
+
+        smaller = max(10, batch_size // (4 * attempt))
+        for offset in range(0, len(missing), smaller):
+            download_batch(missing[offset:offset + smaller])
+            time.sleep(1.0)
+
+    still_missing = [s for s in symbols if s not in frames]
     logger.info("downloaded %d/%d symbols", len(frames), len(symbols))
+
+    if still_missing:
+        # Loud, with examples: a caller seeing this needs to judge whether the
+        # gap is genuine delistings or a throttled run worth repeating.
+        logger.warning(
+            "%d symbol(s) never returned data, e.g. %s%s",
+            len(still_missing),
+            ", ".join(still_missing[:10]),
+            " ..." if len(still_missing) > 10 else "",
+        )
+
     return frames
 
 
@@ -259,17 +459,17 @@ def write_instruments(
     pairs: list[tuple[str, str]],
     qlib_dir: Path,
     benchmarks: set[str] | None = None,
+    market_name: str = "sp500",
 ) -> None:
-    """Write instruments/sp500.txt: symbol, first date, last date, tab-separated.
+    """Write instruments/<market>.txt: symbol, first date, last date, tab-separated.
 
-    Qlib provides no US index membership file, and `get_us_stock_symbols()`
-    reads exactly this path when given a qlib_data_path. Writing it here is
-    what makes `D.instruments(market="sp500")` resolve.
+    Qlib provides no US index membership file, so writing this is what makes
+    `D.instruments(market=...)` resolve at all.
 
     The dates are each symbol's actual data range, not index membership dates.
-    That means the universe is survivorship-biased: it is today's members
-    projected backwards, so a backtest over it will look better than reality.
-    Point-in-time membership would need a historical constituent source.
+    The universe is therefore survivorship-biased: today's members projected
+    backwards, so a backtest over it flatters itself. Point-in-time membership
+    would need a historical constituent source.
     """
     instruments_dir = qlib_dir / "instruments"
     instruments_dir.mkdir(parents=True, exist_ok=True)
@@ -293,9 +493,9 @@ def write_instruments(
         else:
             tradable.append(line_for(symbol, frame))
 
-    # sp500 is the tradable universe: benchmarks are excluded so a model
-    # cannot rank an ETF against the constituents it is built from.
-    (instruments_dir / "sp500.txt").write_text(
+    # The named market is the tradable universe: benchmarks are excluded so a
+    # model cannot rank an ETF against the constituents it is built from.
+    (instruments_dir / f"{market_name}.txt").write_text(
         "\n".join(tradable) + "\n", encoding="utf-8"
     )
 
@@ -307,7 +507,8 @@ def write_instruments(
     )
 
     logger.info(
-        "wrote instruments/sp500.txt (%d tradable) and all.txt (%d incl. %d benchmarks)",
+        "wrote instruments/%s.txt (%d tradable) and all.txt (%d incl. %d benchmarks)",
+        market_name,
         len(tradable),
         len(tradable) + len(benchmark_lines),
         len(benchmark_lines),
@@ -362,7 +563,7 @@ def run_dump_bin(source_dir: Path, qlib_dir: Path) -> None:
 
 # ── Verification ──────────────────────────────────────────────────────────────
 
-def verify(qlib_dir: Path) -> bool:
+def verify(qlib_dir: Path, market_name: str = "sp500") -> bool:
     """Initialize Qlib against the dataset and read a few features back.
 
     This is the step that actually proves the pipeline worked: files on disk
@@ -386,9 +587,9 @@ def verify(qlib_dir: Path) -> bool:
 
     try:
         instruments = D.list_instruments(
-            D.instruments(market="sp500"), as_list=True
+            D.instruments(market=market_name), as_list=True
         )
-        logger.info("sp500 universe resolves to %d instruments", len(instruments))
+        logger.info("%s universe resolves to %d instruments", market_name, len(instruments))
 
         calendar = D.calendar(freq="day")
         logger.info(
@@ -439,6 +640,46 @@ def main() -> int:
     parser.add_argument("--qlib-dir", default=str(QLIB_ROOT))
     parser.add_argument("--source-dir", default=str(SOURCE_ROOT))
     parser.add_argument(
+        "--universe",
+        default="sp500",
+        choices=["sp500", "broad"],
+        help=(
+            "sp500: index constituents only (~500). "
+            "broad: every listed common stock, trimmed to --top-n by liquidity"
+        ),
+    )
+    parser.add_argument(
+        "--top-n",
+        type=int,
+        default=3000,
+        help="For --universe broad: keep this many names by median dollar volume",
+    )
+    parser.add_argument(
+        "--market-name",
+        default=None,
+        help="instruments/<name>.txt to write; defaults to the universe name",
+    )
+    parser.add_argument(
+        "--min-price",
+        type=float,
+        default=5.0,
+        help=(
+            "Exclude names whose median close is below this. Dollar volume "
+            "alone does not filter penny stocks, and their reverse splits "
+            "produce corrupt labels (see rank_by_liquidity)"
+        ),
+    )
+    parser.add_argument(
+        "--pause",
+        type=float,
+        default=0.0,
+        help=(
+            "Seconds to wait between download batches. Yahoo throttles a long "
+            "run and reports it as 'possibly delisted', so a wide universe "
+            "needs a pause here (2-3s for several thousand symbols)"
+        ),
+    )
+    parser.add_argument(
         "--limit", type=int, default=None,
         help="Only take the first N symbols (for a quick smoke test)",
     )
@@ -458,8 +699,14 @@ def main() -> int:
 
     started = datetime.now()
 
+    market_name = args.market_name or args.universe
+
     if args.steps in ("all", "fetch"):
-        pairs = fetch_sp500_constituents()
+        if args.universe == "broad":
+            pairs = fetch_broad_universe()
+        else:
+            pairs = fetch_sp500_constituents()
+
         if args.limit:
             pairs = pairs[: args.limit]
             logger.info("limited to %d symbols", len(pairs))
@@ -470,10 +717,25 @@ def main() -> int:
         constituents = [t for t, _ in pairs if t not in benchmark_symbols]
         symbols = constituents + sorted(benchmark_symbols)
 
-        frames = fetch_prices(symbols, start=args.start, end=args.end)
+        frames = fetch_prices(
+            symbols, start=args.start, end=args.end, pause_seconds=args.pause
+        )
 
         if not frames:
             logger.error("no price data downloaded")
+            return 1
+
+        # A throttled run returns a plausible-looking but incomplete universe,
+        # and everything downstream would be computed on it without complaint.
+        # Below 90% the result is not the universe that was asked for.
+        coverage = len(frames) / len(symbols)
+        if coverage < 0.90:
+            logger.error(
+                "only %.0f%% of symbols returned data (%d/%d). This usually means "
+                "Yahoo throttled the run rather than that the names are delisted. "
+                "Re-run with --pause 3 rather than trusting this universe.",
+                coverage * 100, len(frames), len(symbols),
+            )
             return 1
 
         missing = benchmark_symbols - set(frames)
@@ -486,8 +748,22 @@ def main() -> int:
                 ", ".join(sorted(missing)),
             )
 
+        if args.universe == "broad" and args.top_n:
+            # Benchmarks are held out of the ranking: they are ETFs and would
+            # otherwise occupy top slots meant for tradable names.
+            held_out = {s: f for s, f in frames.items() if s in benchmark_symbols}
+            candidates = {s: f for s, f in frames.items() if s not in benchmark_symbols}
+            frames = {
+                **rank_by_liquidity(
+                    candidates, top_n=args.top_n, min_price=args.min_price
+                ),
+                **held_out,
+            }
+
         write_csvs(frames, source_dir)
-        write_instruments(frames, pairs + BENCHMARKS, qlib_dir, benchmark_symbols)
+        write_instruments(
+            frames, pairs + BENCHMARKS, qlib_dir, benchmark_symbols, market_name
+        )
 
     if args.steps in ("all", "dump"):
         if not source_dir.is_dir() or not any(source_dir.glob("*.csv")):
@@ -496,7 +772,7 @@ def main() -> int:
         run_dump_bin(source_dir, qlib_dir)
 
     if args.steps in ("all", "verify"):
-        if not verify(qlib_dir):
+        if not verify(qlib_dir, market_name):
             return 1
 
     logger.info("done in %.1fs", (datetime.now() - started).total_seconds())
