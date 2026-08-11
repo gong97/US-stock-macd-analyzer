@@ -242,3 +242,63 @@ def test_retention_suppressed_when_first_half_is_noise() -> None:
 def test_retention_above_one_is_kept() -> None:
     """A stronger second half is unusual but real; do not silently drop it."""
     assert _halves(0.011, 0.016) == pytest.approx(1.4545, abs=0.001)
+
+
+# ── Dual-universe reporting ───────────────────────────────────────────────────
+# The model is fitted once and scored twice: on the restricted universe and on
+# the full training universe. Comparing the two per window is what shows
+# whether narrowing costs anything consistently, or only on average.
+
+
+def _dual_result(index: int, restricted: float, full: float) -> dict:
+    return {
+        "index": index,
+        "test": ["2024-01-01", "2024-06-30"],
+        "days": 105,
+        "rank_ic": restricted,
+        "rank_icir": restricted * 8,
+        "full_universe": {"rank_ic": full, "rank_icir": full * 8, "rows": 300000},
+    }
+
+
+def test_full_universe_is_summarised_separately() -> None:
+    summary = wf.summarize(
+        [_dual_result(1, 0.020, 0.028), _dual_result(2, 0.030, 0.040)]
+    )
+
+    assert summary["mean_rank_ic"] == pytest.approx(0.025)
+    assert summary["full_universe"]["mean_rank_ic"] == pytest.approx(0.034)
+
+
+def test_retention_ratio_quantifies_the_cost_of_narrowing() -> None:
+    summary = wf.summarize(
+        [_dual_result(1, 0.030, 0.040), _dual_result(2, 0.030, 0.040)]
+    )
+    assert summary["retained_vs_full"] == pytest.approx(0.75)
+
+
+def test_full_universe_gets_its_own_significance_test() -> None:
+    """Both universes need a t-statistic; a mean alone decides nothing."""
+    # Values must vary: identical windows give zero variance, and the t-stat
+    # is then correctly omitted rather than reported as infinite.
+    summary = wf.summarize(
+        [_dual_result(i, 0.023 + 0.002 * i, 0.031 + 0.002 * i) for i in range(1, 6)]
+    )
+
+    assert summary["full_universe"]["t_statistic"] > 2.0
+    assert summary["full_universe"]["positive_windows"] == 5
+
+
+def test_zero_variance_omits_the_t_statistic() -> None:
+    """Identical windows would divide by zero; the field is dropped instead."""
+    summary = wf.summarize([_dual_result(i, 0.025, 0.033) for i in range(1, 4)])
+
+    assert summary["full_universe"]["mean_rank_ic"] == pytest.approx(0.033)
+    assert "t_statistic" not in summary["full_universe"]
+
+
+def test_summary_omits_full_universe_when_unrestricted() -> None:
+    """A single-universe run must not grow an empty comparison block."""
+    summary = wf.summarize([_result(1, 0.03), _result(2, 0.02)])
+    assert "full_universe" not in summary
+    assert "retained_vs_full" not in summary

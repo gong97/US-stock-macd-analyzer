@@ -393,6 +393,31 @@ def summarize(results: list[dict]) -> dict:
         ),
     }
 
+    # Aggregate the full-universe scores too, when the run was restricted.
+    # Comparing the two answers whether narrowing the universe costs anything,
+    # which a single-split comparison cannot establish.
+    full_ics = [
+        r["full_universe"]["rank_ic"]
+        for r in results
+        if r.get("full_universe") and r["full_universe"].get("rank_ic") is not None
+    ]
+    if full_ics:
+        summary["full_universe"] = {
+            "mean_rank_ic": float(np.mean(full_ics)),
+            "positive_windows": int(sum(1 for ic in full_ics if ic > 0)),
+            "windows": len(full_ics),
+        }
+        if len(full_ics) > 1:
+            std = float(np.std(full_ics, ddof=1))
+            if std > 0:
+                summary["full_universe"]["t_statistic"] = (
+                    float(np.mean(full_ics)) / (std / np.sqrt(len(full_ics)))
+                )
+        if summary.get("mean_rank_ic") and summary["full_universe"]["mean_rank_ic"]:
+            summary["retained_vs_full"] = (
+                summary["mean_rank_ic"] / summary["full_universe"]["mean_rank_ic"]
+            )
+
     # Whether the mean Rank IC is distinguishable from zero at all. With a
     # handful of windows this is the difference between "weak signal" and
     # "no evidence of signal", and the two call for different next steps.
@@ -425,13 +450,17 @@ def print_report(results: list[dict], summary: dict) -> None:
     print(
         f"{'win':>4}  {'test window':<24}{'days':>6}{'RankIC':>10}"
         f"{'RankICIR':>10}{'1st half':>10}{'2nd half':>10}"
+        + (f"{'full univ':>11}" if any(r.get("full_universe") for r in results) else "")
     )
     print("-" * 78)
+
+    has_full = any(r.get("full_universe") for r in results)
 
     for row in results:
         decay = row.get("decay") or {}
         first = decay.get("first_half_rank_ic")
         second = decay.get("second_half_rank_ic")
+        full = (row.get("full_universe") or {}).get("rank_ic")
         print(
             f"{row['index']:>4}  "
             f"{row['test'][0]}..{row['test'][1]:<12}"
@@ -440,6 +469,7 @@ def print_report(results: list[dict], summary: dict) -> None:
             f"{row['rank_icir']:>+10.3f}"
             f"{(f'{first:+.4f}' if first is not None else 'n/a'):>10}"
             f"{(f'{second:+.4f}' if second is not None else 'n/a'):>10}"
+            + (f"{(f'{full:+.4f}' if full is not None else 'n/a'):>11}" if has_full else "")
         )
 
     print("-" * 78)
@@ -472,6 +502,21 @@ def print_report(results: list[dict], summary: dict) -> None:
             f"trend per window     : {slope:+.5f}"
             f"  ({'decaying' if slope < 0 else 'improving'} over calendar time)"
         )
+
+    full = summary.get("full_universe")
+    if full:
+        print()
+        print("full training universe, same models:")
+        print(f"  mean Rank IC       : {full['mean_rank_ic']:+.4f}")
+        print(f"  positive windows   : {full['positive_windows']}/{full['windows']}")
+        if full.get("t_statistic") is not None:
+            print(f"  t-statistic        : {full['t_statistic']:+.2f}")
+        if summary.get("retained_vs_full") is not None:
+            print(
+                f"  retained by subset : {summary['retained_vs_full']:.0%}"
+                "  (restricted / full)"
+            )
+        print()
 
     if summary.get("mean_second_half_retention") is not None:
         retention = summary["mean_second_half_retention"]
