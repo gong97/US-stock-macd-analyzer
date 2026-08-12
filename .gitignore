@@ -59,3 +59,5 @@ broad_build*.log
 train_broad*.log
 train_h*.log
 wf_broad.log
+pred_*.meta.json
+walkforward_bc.json

@@ -484,6 +484,39 @@ def train(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         prediction.to_pickle(output_path)
         logger.info("predictions saved: %s (%d rows)", output_path, len(prediction))
+
+        # Sidecar recording which universe this model was validated on, so the
+        # consumer can warn rather than silently score a universe the model was
+        # never shown to work on.
+        test_metrics = metrics["evaluation"].get("test", {})
+        test_rank_ic = test_metrics.get("rank_ic")
+        test_icir = test_metrics.get("rank_icir")
+
+        # A single split cannot establish significance -- walk-forward is what
+        # does that -- so this flag only reports whether this run cleared the
+        # weak-signal floor. It is a hint for the consumer, not a verdict.
+        validated = (
+            bool(test_rank_ic is not None and test_rank_ic >= 0.02)
+        )
+
+        sidecar = {
+            "generated_at": metrics["generated_at"],
+            "feature_set_version": metrics["feature_set_version"],
+            "market": market,
+            "eval_market": eval_market or market,
+            "label_horizon": label_horizon,
+            "test_rank_ic": test_rank_ic,
+            "test_rank_icir": test_icir,
+            "validated": validated,
+            "note": (
+                "validated is a single-split heuristic (test Rank IC >= 0.02), "
+                "not a significance test. See docs/ml-findings.md for the "
+                "walk-forward results that actually settle this."
+            ),
+        }
+        output_path.with_suffix(".meta.json").write_text(
+            json.dumps(sidecar, indent=2), encoding="utf-8"
+        )
     except Exception as exc:
         logger.exception("prediction failed: %s", exc)
         return False

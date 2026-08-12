@@ -218,3 +218,107 @@ def test_rank_descriptions_cover_the_range() -> None:
     assert predictor.describe_rank(0.05) == "bottom quintile"
     assert predictor.describe_rank(0.5) == "middle"
     assert predictor.describe_rank(None) == "n/a"
+
+
+# ── The overlay must not switch itself on ─────────────────────────────────────
+# It previously defaulted to "pred_broad.pkl", so a leftover file in the working
+# directory silently enabled ML confirmation -- including on the S&P 500, where
+# it measured t=0.81. Verified live before the fix: 12/12 tickers got ranks.
+
+
+def test_overlay_is_off_when_unset_even_with_a_file_present(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The exact bug: a prediction file in the working directory is not consent."""
+    monkeypatch.chdir(tmp_path)
+    _prediction_series().to_pickle(tmp_path / "pred_broad.pkl")
+    monkeypatch.setattr(predictor, "DEFAULT_PRED_PATH", "")
+
+    assert predictor.load_predictions() is None
+    assert predictor.get_ml_ranks(["S000", "S001", "S002"]) == {}
+
+
+def test_explicit_path_enables_the_overlay(tmp_path: Path) -> None:
+    path = tmp_path / "pred.pkl"
+    _prediction_series(days=1, names=40).to_pickle(path)
+
+    ranks = predictor.get_ml_ranks(["S000", "S010"], pred_path=path)
+    assert len(ranks) == 2
+
+
+def test_a_configured_path_that_is_missing_warns(tmp_path: Path, caplog) -> None:
+    """Silent disabling would hide a typo in the environment variable."""
+    with caplog.at_level("WARNING"):
+        assert predictor.load_predictions(tmp_path / "typo.pkl") is None
+
+    assert any("does not exist" in record.message for record in caplog.records)
+
+
+# ── Universe metadata ─────────────────────────────────────────────────────────
+
+
+def test_metadata_is_read_from_the_sidecar(tmp_path: Path) -> None:
+    path = tmp_path / "pred.pkl"
+    _prediction_series().to_pickle(path)
+    (tmp_path / "pred.meta.json").write_text(
+        '{"market": "broad", "eval_market": "sp500", "test_rank_ic": 0.0291,'
+        ' "validated": true}',
+        encoding="utf-8",
+    )
+
+    metadata = predictor.load_prediction_metadata(path)
+    assert metadata["market"] == "broad"
+    assert metadata["eval_market"] == "sp500"
+
+
+def test_missing_sidecar_is_tolerated(tmp_path: Path) -> None:
+    """Predictions written before the sidecar existed must still load."""
+    path = tmp_path / "pred.pkl"
+    _prediction_series().to_pickle(path)
+
+    assert predictor.load_prediction_metadata(path) is None
+    assert predictor.load_predictions(path) is not None
+
+
+def test_unvalidated_configuration_warns_loudly(tmp_path: Path, caplog) -> None:
+    """Applying a model that did not validate is the failure being guarded."""
+    path = tmp_path / "pred.pkl"
+    _prediction_series().to_pickle(path)
+    (tmp_path / "pred.meta.json").write_text(
+        '{"market": "broad", "eval_market": "sp500", "test_rank_ic": 0.0082,'
+        ' "validated": false}',
+        encoding="utf-8",
+    )
+
+    with caplog.at_level("WARNING"):
+        predictor.warn_on_universe_mismatch(path, ["AAPL"])
+
+    messages = " ".join(record.message for record in caplog.records)
+    assert "did NOT validate" in messages
+    assert "ml-findings" in messages
+
+
+def test_validated_configuration_is_reported_without_alarm(
+    tmp_path: Path, caplog
+) -> None:
+    path = tmp_path / "pred.pkl"
+    _prediction_series().to_pickle(path)
+    (tmp_path / "pred.meta.json").write_text(
+        '{"market": "broad", "eval_market": "broad", "test_rank_ic": 0.0386,'
+        ' "validated": true}',
+        encoding="utf-8",
+    )
+
+    with caplog.at_level("WARNING"):
+        predictor.warn_on_universe_mismatch(path, ["AAPL"])
+
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+# ── The guardrails must survive the change ────────────────────────────────────
+
+
+def test_guardrails_are_unchanged_by_the_gating_work() -> None:
+    """Re-asserted here because these are the rules that must never regress."""
+    assert apply_ml_confirmation(0.0, "-", ml_rank=0.99)[0] == 0.0
+    assert apply_ml_confirmation(3.0, "Danger", ml_rank=0.99)[0] == 0.0

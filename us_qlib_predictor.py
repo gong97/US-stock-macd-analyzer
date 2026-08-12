@@ -13,14 +13,29 @@ The model is never required. Every function degrades to "no ML opinion" when
 predictions are missing or stale, because the MACD report has to keep working
 whether or not anyone has retrained recently.
 
+**Off unless explicitly enabled.** Set US_QLIB_PRED_PATH to activate it. It
+used to default to "pred_broad.pkl", which meant a leftover file in the working
+directory silently switched the overlay on -- including on the S&P 500, where
+walk-forward measured Rank IC +0.008 (t=0.81, 4/9 windows positive) against
++0.024 (t=5.69, 9/9) on the broad universe the model was trained for. An
+overlay that activates itself on a universe where it does not work is worse
+than no overlay, because the report looks the same either way.
+
+See docs/ml-findings.md for the measurements and the literature explaining
+why large-cap technical signals are weak.
+
 Typical use:
+    US_QLIB_PRED_PATH=pred_broad.pkl python us_macd_webapp.py --run-report-now
+
     from us_qlib_predictor import get_ml_ranks
     ranks = get_ml_ranks(["AAPL", "MSFT", "NVDA"])
     # -> {"AAPL": 0.82, "MSFT": 0.41, "NVDA": 0.97}   0 = weakest, 1 = strongest
+    # -> {} when US_QLIB_PRED_PATH is unset
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import date, datetime, timedelta
@@ -31,10 +46,12 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
-# Where us_train_qlib_model.py writes its predictions.
-DEFAULT_PRED_PATH = Path(
-    os.environ.get("US_QLIB_PRED_PATH", "pred_broad.pkl")
-)
+# Path to the predictions, or empty to disable ML confirmation entirely.
+#
+# Deliberately empty by default. The alternative -- defaulting to a filename --
+# means the overlay turns itself on whenever that file happens to exist, which
+# is how it came to be running on the S&P 500 despite measuring t=0.81 there.
+DEFAULT_PRED_PATH = os.environ.get("US_QLIB_PRED_PATH", "").strip()
 
 # Predictions older than this are ignored.
 #
@@ -51,16 +68,49 @@ MAX_PRED_AGE_DAYS = int(os.environ.get("ML_MAX_PRED_AGE_DAYS", "30"))
 MIN_RANK_UNIVERSE = int(os.environ.get("ML_MIN_RANK_UNIVERSE", "10"))
 
 
+def load_prediction_metadata(pred_path: str | Path) -> dict | None:
+    """Read the sidecar recording which universe these predictions were made for.
+
+    Written by us_train_qlib_model.py next to the predictions. Absent for files
+    produced before this existed, in which case the universe cannot be checked
+    and the caller proceeds without that guard.
+    """
+    meta_path = Path(pred_path).with_suffix(".meta.json")
+    if not meta_path.is_file():
+        return None
+
+    try:
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        logger.warning("could not read %s: %s", meta_path, exc)
+        return None
+
+
 def load_predictions(pred_path: str | Path | None = None) -> pd.Series | None:
     """Load the prediction Series, or None if unusable.
 
-    Returns None rather than raising: an absent or stale model must degrade the
-    report to technical-only, not break it.
+    Returns None rather than raising: a disabled, absent or stale model must
+    degrade the report to technical-only, not break it.
     """
-    path = Path(pred_path or DEFAULT_PRED_PATH)
+    resolved = pred_path or DEFAULT_PRED_PATH
+
+    # Disabled is the default. Logged at debug, not warning: running without
+    # the overlay is the normal supported configuration, not a problem.
+    if not resolved:
+        logger.debug(
+            "ML confirmation disabled (US_QLIB_PRED_PATH unset); "
+            "signals stay technical-only"
+        )
+        return None
+
+    path = Path(resolved)
 
     if not path.is_file():
-        logger.info("no ML predictions at %s; report runs technical-only", path)
+        logger.warning(
+            "US_QLIB_PRED_PATH points at %s, which does not exist; "
+            "running technical-only",
+            path,
+        )
         return None
 
     age_days = (
@@ -201,6 +251,8 @@ def get_ml_ranks(
     if prediction is None:
         return {}
 
+    warn_on_universe_mismatch(pred_path or DEFAULT_PRED_PATH, symbols)
+
     if universe_from_file:
         all_scores = latest_scores(prediction)
         ranks = scores_to_percentile_ranks(all_scores)
@@ -208,6 +260,41 @@ def get_ml_ranks(
         return {k: v for k, v in ranks.items() if k.upper() in wanted}
 
     return scores_to_percentile_ranks(latest_scores(prediction, symbols))
+
+
+def warn_on_universe_mismatch(pred_path: str | Path, symbols: list[str]) -> None:
+    """Warn when scoring names outside the universe the model was validated on.
+
+    A model validated on one universe can be applied to another without any
+    error surfacing -- that is exactly how the S&P 500 came to be scored by a
+    model whose measured Rank IC there was +0.008 (t=0.81). The metadata makes
+    the mismatch visible instead of leaving it to memory.
+    """
+    metadata = load_prediction_metadata(pred_path)
+    if not metadata:
+        return
+
+    eval_market = metadata.get("eval_market") or metadata.get("market")
+    measured = metadata.get("test_rank_ic")
+    significant = metadata.get("validated")
+
+    if significant is False:
+        logger.warning(
+            "these predictions come from a configuration that did NOT validate "
+            "(market=%s, eval_market=%s, test Rank IC %s). Using them to adjust "
+            "signals is not supported by the evidence -- see docs/ml-findings.md",
+            metadata.get("market"),
+            eval_market,
+            f"{measured:+.4f}" if isinstance(measured, (int, float)) else "unknown",
+        )
+        return
+
+    logger.info(
+        "ML predictions: trained on %s, validated on %s%s",
+        metadata.get("market", "unknown"),
+        eval_market or "unknown",
+        f", test Rank IC {measured:+.4f}" if isinstance(measured, (int, float)) else "",
+    )
 
 
 def describe_rank(rank: float | None) -> str:

@@ -337,6 +337,13 @@ drift apart.
 
 ### ML confirmation in the daily report
 
+> **Off by default, and not validated for the S&P 500.** Walk-forward over nine
+> windows measured Rank IC **+0.008 (t=0.81, 4/9 windows positive)** on the
+> S&P 500 against **+0.024 (t=5.69, 9/9)** on the broad 3,000-name universe —
+> the same nine models, differing only in which names were scored. The paired
+> difference is significant (t=2.08). Enable it only if you are trading the
+> broad universe. See [docs/ml-findings.md](docs/ml-findings.md).
+
 `us_qlib_predictor.py` reads the trained model's predictions and turns them
 into cross-sectional percentile ranks; `apply_ml_confirmation` in
 `signal_detector.py` lets that rank adjust a technical signal by one point:
@@ -356,14 +363,34 @@ Ranks are computed over the model's full prediction universe, not just the
 watchlist: the model was trained to rank 3,000 names, so a percentile taken
 over 20 tickers is a different statistic than the one it learned.
 
-Entirely optional. With no `pred_broad.pkl`, or one older than
-`ML_MAX_PRED_AGE_DAYS` (30), the report runs technical-only and says
-`ml_unavailable` — which is the honest description, not an error.
+**Enabling it requires setting `US_QLIB_PRED_PATH` explicitly.** It previously
+defaulted to `pred_broad.pkl`, which meant a leftover file switched the overlay
+on by itself — including on the S&P 500. An overlay that activates silently on
+a universe where it does not work is worse than none, because the report looks
+identical either way.
 
 ```bash
+# refresh predictions (writes pred_broad.pkl and pred_broad.meta.json)
 python us_train_qlib_model.py --market broad --eval-market sp500 \
-    --output pred_broad.pkl        # refresh the predictions the report reads
+    --output pred_broad.pkl
+
+# enable the overlay for a run
+US_QLIB_PRED_PATH=pred_broad.pkl python us_macd_webapp.py --run-report-now
 ```
+
+Training writes a `.meta.json` sidecar recording the universe the model was
+validated on; the predictor reads it and warns when the configuration did not
+validate. Unset, or with a file older than `ML_MAX_PRED_AGE_DAYS` (30), the
+report runs technical-only and reports `ml_unavailable` — the honest
+description, not an error.
+
+**Why large caps are harder, and why tuning will not fix it:** heavy
+institutional participation means efficient pricing, which means less
+extractable alpha — the opposite of the intuition that "more institutions =
+more predictable". Hong, Lim & Stein (2000) show momentum profitability
+"declines sharply with firm size"; Hou, Xue & Zhang (2020) find 96% of
+trading-friction anomalies — the Alpha158 family — fail once microcaps are
+controlled for. Realistic large-cap Rank IC is 0.010–0.025.
 
 Deployment is GitHub Actions only — there is no container or PaaS
 configuration, and `tests/test_repository_hygiene.py` asserts none reappears.
