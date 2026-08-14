@@ -61,3 +61,6 @@ train_h*.log
 wf_broad.log
 pred_*.meta.json
 walkforward_bc.json
+
+# Sector map cache, refetched from the constituents CSV every 30 days
+cache/

@@ -398,7 +398,20 @@ def train(
     # MaskUntradableEntry here. Neither applies: US equities have no trading
     # suspensions of the A-share kind, and no daily price limits that make a
     # printed open un-buyable.
+    # IndustryRelative is a feature transform, so when enabled it must run on
+    # both paths -- the model needs the same columns at prediction time that it
+    # saw in training. Off by default: measured, did not help. See
+    # ENABLE_EXTRA_TRANSFORMS in us_qlib_handler.py.
+    from us_qlib_handler import ENABLE_EXTRA_TRANSFORMS
+
+    extra_processors = (
+        [{"class": "IndustryRelative", "module_path": "us_qlib_handler"}]
+        if ENABLE_EXTRA_TRANSFORMS
+        else []
+    )
+
     learn_processors = [
+        *extra_processors,
         # Must precede DropnaLabel: this writes the NaNs that DropnaLabel
         # then removes. Reversed, the corrupt rows survive into training.
         {
@@ -419,6 +432,9 @@ def train(
             instruments=market,
             label_horizon=label_horizon,
             label_mode="return",
+            # Without this the model trains on eight columns that do not exist
+            # at prediction time.
+            infer_processors=extra_processors,
             learn_processors=learn_processors,
         )
 

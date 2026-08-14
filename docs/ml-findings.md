@@ -81,6 +81,49 @@ experiments. The US broad-universe equivalent (config B) works.
 - Anything materially above 0.03 on the S&P 500 should be treated as a bug
   until proven otherwise
 
+## Tried and rejected: residual momentum + industry-relative
+
+Both transforms were implemented and measured. **They did not help, and are
+off by default** behind `US_QLIB_EXTRA_TRANSFORMS`.
+
+As standalone features they looked excellent — measured on this dataset,
+S&P 500, 2024-2026, 312k rows:
+
+| feature | Rank IC | ICIR |
+|---|---:|---:|
+| raw 60-day momentum | +0.0098 | +0.053 |
+| industry-relative | +0.0205 | +0.134 |
+| residual (market removed) | +0.0201 | +0.117 |
+| both | **+0.0272** | **+0.191** |
+
+Added to the full Alpha158 model, the result went the other way:
+
+| configuration | test Rank IC | ICIR |
+|---|---:|---:|
+| baseline (broad → sp500) | +0.0291 | +0.217 |
+| + residual + industry-relative | **-0.0091** | -0.071 |
+
+**Why the standalone number misled.** A standalone Rank IC answers "how much
+does this feature know versus nothing". The question that matters is "how much
+does it add to 158 existing features", and those are very different when the
+information is already present — residual and raw momentum correlate at 0.91,
+and Alpha158 already carries beta and volatility measures. The eleven extra
+columns also widened the overfitting surface without adding a row of training
+data, against hyperparameters (`lambda_l2=580`) tuned for a 5000-name universe.
+
+**What this does and does not establish.** It shows the transforms did not
+help here. It does not show they are harmful: the gap between +0.0291 and
+-0.0091 is 0.038, well inside the 0.031 window-to-window standard deviation
+measured earlier. Both numbers are single splits, and single splits are
+exactly what walk-forward showed to be unreliable.
+
+The veto rule was set in advance — no improvement on the cheap single-split
+run means no 7-hour walk-forward — and it fired.
+
+Re-enabling is one environment variable, and may be worth trying on the broad
+universe where the signal is real. Re-run the walk-forward before trusting any
+result.
+
 ## If large-cap signal is wanted later
 
 Two transforms need no new data, both reusing columns `us_qlib_handler.py`

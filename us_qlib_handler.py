@@ -15,6 +15,7 @@ place negative Ref is legitimate is the label.
 from __future__ import annotations
 
 import logging
+import os
 
 from qlib.contrib.data.handler import Alpha158
 
@@ -45,6 +46,29 @@ _STOCK_RET = "$close/Ref($close,1)-1"
 # qlib 0.9.7's Corr() raises a broadcast error across instruments when the two
 # series have different lengths, which is the normal case here.
 _BETA60 = f"Cov({_STOCK_RET},{_BENCH_RET},60)/(Var({_BENCH_RET},60)+1e-12)"
+
+
+def _benchmark_momentum(window: int, symbol: str = BENCHMARK) -> str:
+    """Cumulative benchmark return over *window* sessions."""
+    close = f'ChangeInstrument("{symbol}",$close)'
+    return f"{close}/(Ref({close},{window})+1e-12)-1"
+
+
+def _residual_momentum(window: int) -> str:
+    """Momentum with the market-explained portion removed.
+
+    stock return - beta * market return, over the same window.
+
+    In a large-cap universe most of a stock's move is the market's move, so
+    raw momentum largely ranks stocks by beta -- and in a rising market every
+    high-beta name looks strong, which is not stock selection. Stripping the
+    market component leaves what the company did on its own.
+
+    Measured on this dataset (S&P 500, 2024-2026, 312k rows): raw 60-day
+    momentum scores Rank IC +0.0098, the residual version +0.0201.
+    """
+    raw = f"$close/(Ref($close,{window})+1e-12)-1"
+    return f"({raw})-({_BETA60})*({_benchmark_momentum(window)})"
 
 
 EXTRA_FEATURES: list[tuple[str, str]] = [
@@ -218,6 +242,154 @@ class MaskExtremeLabel:
                 self.max_abs * 100,
             )
             df[columns] = subset.mask(extreme)
+
+        return df
+
+
+# ── Experimental transforms: measured, did not help, off by default ───────────
+#
+# Residual momentum and industry-relative normalization are well documented
+# (Blitz/Huij/Martens 2011; Asness/Porter/Stevens) and tested strongly as
+# standalone features on this data -- 60-day momentum improves from Rank IC
+# +0.0098 raw to +0.0201 residualized, +0.0205 industry-relative, and +0.0272
+# with both.
+#
+# Added to the full Alpha158 model they made it worse: broad-trained,
+# S&P 500-scored test Rank IC went from +0.0291 to -0.0091.
+#
+# The likely reason is that the information is already present. Residual and
+# raw momentum correlate at 0.91, and Alpha158 already carries 158 features
+# including beta and volatility measures. A standalone Rank IC answers "how
+# much does this feature know versus nothing", not "how much does it add to
+# 158 existing features" -- and the second number is what matters here. The
+# eleven extra columns also widen the overfitting surface without adding a
+# single row of training data.
+#
+# Kept because both are cheap to re-enable and may behave differently on the
+# broad universe, where the signal is real (walk-forward t=5.69). Enable with
+# US_QLIB_EXTRA_TRANSFORMS=1, then re-run the walk-forward before trusting it.
+# See docs/ml-findings.md.
+ENABLE_EXTRA_TRANSFORMS = os.environ.get(
+    "US_QLIB_EXTRA_TRANSFORMS", ""
+).strip().lower() in {"1", "true", "yes", "on"}
+
+if ENABLE_EXTRA_TRANSFORMS:
+    EXTRA_FEATURES.extend([
+        (_residual_momentum(60), "RESID_MOM60"),
+        (_residual_momentum(120), "RESID_MOM120"),
+        (_residual_momentum(250), "RESID_MOM250"),
+    ])
+    logger.info("experimental transforms enabled: residual momentum added")
+
+
+# Features that get an industry-relative twin. Momentum and trend-position
+# measures are the ones that confound "the sector moved" with "this company
+# outperformed"; volume ratios and volatility are already self-relative.
+INDUSTRY_RELATIVE_FEATURES = (
+    "SEPA_MOM60",
+    "SEPA_MOM120",
+    "SEPA_MOM250",
+    # Present only when US_QLIB_EXTRA_TRANSFORMS is set. Listing them
+    # unconditionally is harmless: the processor skips names it does not find.
+    "RESID_MOM60",
+    "RESID_MOM120",
+    "RESID_MOM250",
+    "SEPA_DIST_HIGH250",
+    "SEPA_CLOSE_MA200",
+)
+
+
+class IndustryRelative:
+    """Add a within-sector demeaned twin of selected features.
+
+    Splits each characteristic into its within-industry and across-industry
+    components (Asness, Porter & Stevens). Both are priced, but the
+    within-industry version is estimated more precisely: a semiconductor up
+    18% while semis are up 15% has outperformed by 3%, not 18%.
+
+    This cannot be a Qlib expression -- expressions evaluate per instrument,
+    and demeaning needs every name on a given day at once. Hence a processor.
+
+    Measured on this dataset (S&P 500, 2024-2026): 60-day momentum improves
+    from Rank IC +0.0098 to +0.0205 industry-relative, and residual momentum
+    from +0.0201 to +0.0272 when both transforms are applied.
+
+    Runs on both the learn and infer paths: unlike a label mask, this is a
+    feature transform and the model needs it at prediction time too.
+    """
+
+    def __init__(self, features: tuple[str, ...] = INDUSTRY_RELATIVE_FEATURES,
+                 suffix: str = "_IND"):
+        self.features = tuple(features)
+        self.suffix = suffix
+        self._sectors: dict[str, str] | None = None
+
+    def fit(self, df=None):
+        pass
+
+    def is_for_infer(self) -> bool:
+        return True
+
+    def readonly(self) -> bool:
+        return False
+
+    def _sector_map(self) -> dict[str, str]:
+        if self._sectors is None:
+            from us_sectors import get_sector_map
+
+            self._sectors = get_sector_map()
+        return self._sectors
+
+    def __call__(self, df):
+        import pandas as pd
+
+        sectors = self._sector_map()
+        if not sectors:
+            logger.warning(
+                "no sector map available; industry-relative features skipped"
+            )
+            return df
+
+        instruments = df.index.get_level_values("instrument")
+        sector_series = pd.Series(
+            [sectors.get(str(i).upper()) for i in instruments], index=df.index
+        )
+
+        # Names outside the sector map are left alone rather than pooled: a
+        # bucket of unrelated companies has no meaningful mean to subtract.
+        known = sector_series.notna()
+        if not known.any():
+            logger.warning("no instruments matched the sector map")
+            return df
+
+        dates = df.index.get_level_values("datetime")
+        groups = [dates, sector_series]
+
+        added = 0
+        for column in df.columns:
+            # Column names are ("feature", "NAME") tuples under a MultiIndex.
+            name = column[1] if isinstance(column, tuple) else column
+            if name not in self.features:
+                continue
+
+            values = df[column]
+            sector_mean = values.groupby(groups).transform("mean")
+
+            new_name = (
+                (column[0], f"{name}{self.suffix}")
+                if isinstance(column, tuple)
+                else f"{name}{self.suffix}"
+            )
+            # Unmatched rows keep the raw value: subtracting nothing is the
+            # correct no-op, whereas NaN would drop the row downstream.
+            df[new_name] = (values - sector_mean).where(known, values)
+            added += 1
+
+        if added:
+            logger.info(
+                "industry-relative: added %d feature(s) across %d sectors",
+                added, sector_series[known].nunique(),
+            )
 
         return df
 

@@ -197,7 +197,18 @@ def run_window(
     from qlib.contrib.model.gbdt import LGBModel
     from qlib.data.dataset import DatasetH
 
-    from us_qlib_handler import MAX_ABS_LABEL, Alpha158US
+    from us_qlib_handler import (
+        ENABLE_EXTRA_TRANSFORMS,
+        MAX_ABS_LABEL,
+        Alpha158US,
+    )
+
+    # Off by default; see ENABLE_EXTRA_TRANSFORMS in us_qlib_handler.py.
+    extra_processors = (
+        [{"class": "IndustryRelative", "module_path": "us_qlib_handler"}]
+        if ENABLE_EXTRA_TRANSFORMS
+        else []
+    )
 
     train_start, train_end = window["train"]
     test_start, test_end = window["test"]
@@ -216,7 +227,10 @@ def run_window(
             instruments=market,
             label_horizon=label_horizon,
             label_mode="return",
+            infer_processors=extra_processors,
             learn_processors=[
+                # A feature transform, so it runs on both paths when enabled.
+                *extra_processors,
                 # Before DropnaLabel: masks corrupt labels so DropnaLabel
                 # removes them. See MaskExtremeLabel for why this exists.
                 {

@@ -561,3 +561,132 @@ def test_restriction_is_optional() -> None:
 
     assert metrics is not None
     assert metrics["rows"] == 150
+
+
+# ── Residual and industry-relative features ───────────────────────────────────
+# Both exist because raw momentum in a large-cap universe largely ranks stocks
+# by beta and by sector, neither of which is stock selection.
+
+
+def test_residual_momentum_subtracts_the_market_component() -> None:
+    """Checked against the builder, since the features are off by default."""
+    from us_qlib_handler import _residual_momentum
+
+    for window in (60, 120, 250):
+        expression = _residual_momentum(window)
+        assert 'ChangeInstrument("SPY"' in expression, "must reference the benchmark"
+        assert "Cov(" in expression, "beta is needed to scale the market return"
+
+
+def test_residual_momentum_uses_matching_windows() -> None:
+    """A 60-day stock return minus a 120-day market return is meaningless."""
+    from us_qlib_handler import _residual_momentum
+
+    for window in (60, 120, 250):
+        expression = _residual_momentum(window)
+        assert f"Ref($close,{window})" in expression
+        assert f",{window})" in expression
+
+
+def test_experimental_transforms_are_off_by_default() -> None:
+    """Measured on this data: adding them took test Rank IC from +0.0291 to
+    -0.0091. Off unless US_QLIB_EXTRA_TRANSFORMS is set."""
+    from us_qlib_handler import ENABLE_EXTRA_TRANSFORMS, EXTRA_FEATURES
+
+    names = {name for _, name in EXTRA_FEATURES}
+    assert "SEPA_MOM60" in names, "the raw momentum features stay"
+
+    if not ENABLE_EXTRA_TRANSFORMS:
+        assert not any(n.startswith("RESID_MOM") for n in names)
+
+
+def test_industry_relative_demeans_within_sector() -> None:
+    import pandas as pd
+    from us_qlib_handler import IndustryRelative
+
+    index = pd.MultiIndex.from_product(
+        [pd.to_datetime(["2024-01-02"]), ["AAA", "BBB", "CCC"]],
+        names=["datetime", "instrument"],
+    )
+    frame = pd.DataFrame({("feature", "SEPA_MOM60"): [0.10, 0.20, 0.30]}, index=index)
+
+    processor = IndustryRelative()
+    processor._sectors = {"AAA": "Tech", "BBB": "Tech", "CCC": "Energy"}
+
+    result = processor(frame)
+    values = result[("feature", "SEPA_MOM60_IND")]
+
+    # Tech mean is 0.15, so AAA is -0.05 and BBB is +0.05.
+    assert values.iloc[0] == pytest.approx(-0.05)
+    assert values.iloc[1] == pytest.approx(0.05)
+    # A single-name sector demeans to zero, which is correct: it has no peers.
+    assert values.iloc[2] == pytest.approx(0.0)
+
+
+def test_unmapped_names_keep_their_raw_value() -> None:
+    """Pooling unknown tickers into one bucket would subtract a meaningless mean."""
+    import pandas as pd
+    from us_qlib_handler import IndustryRelative
+
+    index = pd.MultiIndex.from_product(
+        [pd.to_datetime(["2024-01-02"]), ["AAA", "ZZZ"]],
+        names=["datetime", "instrument"],
+    )
+    frame = pd.DataFrame({("feature", "SEPA_MOM60"): [0.10, 0.99]}, index=index)
+
+    processor = IndustryRelative()
+    processor._sectors = {"AAA": "Tech"}
+
+    result = processor(frame)
+    assert result[("feature", "SEPA_MOM60_IND")].iloc[1] == pytest.approx(0.99)
+
+
+def test_industry_relative_runs_at_inference() -> None:
+    """Unlike a label mask, this is a feature transform the model needs when
+    predicting -- otherwise it trains on columns that will not exist."""
+    from us_qlib_handler import IndustryRelative
+
+    assert IndustryRelative().is_for_infer() is True
+
+
+def test_industry_relative_is_a_noop_without_sectors(caplog) -> None:
+    import pandas as pd
+    from us_qlib_handler import IndustryRelative
+
+    index = pd.MultiIndex.from_product(
+        [pd.to_datetime(["2024-01-02"]), ["AAA"]],
+        names=["datetime", "instrument"],
+    )
+    frame = pd.DataFrame({("feature", "SEPA_MOM60"): [0.10]}, index=index)
+
+    processor = IndustryRelative()
+    processor._sectors = {}
+
+    with caplog.at_level("WARNING"):
+        result = processor(frame)
+
+    assert ("feature", "SEPA_MOM60_IND") not in result.columns
+    assert any("sector" in record.message for record in caplog.records)
+
+
+def test_industry_relative_only_touches_listed_features() -> None:
+    """Volume ratios and volatility are already self-relative."""
+    from us_qlib_handler import INDUSTRY_RELATIVE_FEATURES
+
+    assert "VOL_RATIO5_20" not in INDUSTRY_RELATIVE_FEATURES
+    assert "RISK_ATR20" not in INDUSTRY_RELATIVE_FEATURES
+    assert "SEPA_MOM60" in INDUSTRY_RELATIVE_FEATURES
+
+
+def test_transforms_reach_both_paths_when_enabled() -> None:
+    """Training on columns absent at prediction time is a silent failure, so
+    the same processor list must feed learn and infer."""
+    from pathlib import Path
+
+    source = (
+        Path(__file__).resolve().parents[1] / "us_train_qlib_model.py"
+    ).read_text(encoding="utf-8")
+
+    assert "infer_processors=extra_processors" in source
+    assert "*extra_processors," in source
+    assert "ENABLE_EXTRA_TRANSFORMS" in source
