@@ -1,9 +1,10 @@
 <#
 .SYNOPSIS
-    Register (or update) the Task Scheduler entry for the daily Qlib rebuild.
+    Register (or update) the Task Scheduler entry for the Qlib dataset rebuild.
 
 .DESCRIPTION
-    Creates a weekday task that runs rebuild_qlib_data.ps1 after the US close.
+    Creates a weekly (or, with -Daily, daily) task that runs
+    rebuild_qlib_data.ps1 in the morning, when the previous session is settled.
 
     Runs as the current user, in the user's context, without requiring stored
     credentials -- the task needs no elevation and no network share, so
@@ -12,6 +13,14 @@
 
     Re-running this script replaces any existing task of the same name, so it
     is safe to use for changing the schedule.
+
+.PARAMETER Daily
+    Rebuild every day instead of weekly. The dataset feeds only the Qlib
+    training path, which is currently disabled, so weekly is the default.
+
+.PARAMETER DayOfWeek
+    Which day the weekly run fires. Default Saturday, so the week's last
+    completed session (Friday) is captured.
 
 .PARAMETER Time
     Local start time, HH:mm. Default 09:00.
@@ -30,8 +39,9 @@
     Remove the task instead of creating it.
 
 .EXAMPLE
-    .\scripts\register_task.ps1
-    .\scripts\register_task.ps1 -Time 18:30
+    .\scripts\register_task.ps1                      # weekly, Saturday 09:00
+    .\scripts\register_task.ps1 -Daily              # back to every day
+    .\scripts\register_task.ps1 -DayOfWeek Sunday
     .\scripts\register_task.ps1 -Unregister
 #>
 
@@ -39,6 +49,9 @@
 param(
     [string]$Time = "09:00",
     [string]$TaskName = "QlibUS-DailyRebuild",
+    [switch]$Daily,
+    [ValidateSet("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday")]
+    [string]$DayOfWeek = "Saturday",
     [switch]$Unregister
 )
 
@@ -75,12 +88,25 @@ $action = New-ScheduledTaskAction `
     -Argument "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$ScriptPath`"" `
     -WorkingDirectory $RepoRoot
 
-# Fires every day, including weekends. The script decides whether there is
-# actually a new session to capture, and records what it last built -- so a
-# redundant run is a cheap no-op, while a Saturday run still rescues Friday's
-# bar if the machine was off on Friday. Restricting the trigger to weekdays
-# would lose exactly that recovery.
-$trigger = New-ScheduledTaskTrigger -Daily -At $Time
+# Weekly by default. The dataset feeds only the Qlib training path, which is
+# currently disabled -- the daily MACD report reads yfinance directly and does
+# not touch the binary store at all. Daily rebuilds were 2 minutes of work per
+# weekday producing something nothing consumed.
+#
+# Weekly keeps the data close enough to current that picking the ML work back
+# up costs one incremental run rather than a full 22-minute rebuild.
+#
+# Saturday, so the week's last completed session (Friday) is captured. The
+# script still checks its last_bar.txt marker, so a run with nothing new is a
+# one-second no-op; combined with StartWhenAvailable, a missed Saturday is
+# caught up whenever the machine is next on rather than waiting a full week.
+#
+# Pass -Daily to restore the previous behaviour.
+if ($Daily) {
+    $trigger = New-ScheduledTaskTrigger -Daily -At $Time
+} else {
+    $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $DayOfWeek -At $Time
+}
 
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
@@ -110,12 +136,13 @@ Register-ScheduledTask `
     -Trigger $trigger `
     -Settings $settings `
     -Principal $principal `
-    -Description "Full rebuild of the Qlib US S&P 500 dataset after the US close. Skips weekends and market holidays." | Out-Null
+    -Description "Rebuild of the Qlib US dataset. Feeds the ML training path only -- the daily MACD report does not read it. Skips runs with no new trading session." | Out-Null
 
 Write-Output ""
 Write-Output "Registered '$TaskName'"
-Write-Output "  runs      : daily at $Time (local: $((Get-TimeZone).Id))"
-Write-Output "              the script skips days with no new session"
+$cadence = if ($Daily) { "daily" } else { "weekly on $DayOfWeek" }
+Write-Output "  runs      : $cadence at $Time (local: $((Get-TimeZone).Id))"
+Write-Output "              the script skips runs with no new session"
 Write-Output "  script    : $ScriptPath"
 Write-Output "  logs      : $(Join-Path $RepoRoot 'logs')"
 Write-Output ""

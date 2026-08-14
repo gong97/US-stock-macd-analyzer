@@ -242,10 +242,22 @@ Two things worth knowing before trusting a backtest over this data:
 #### Scheduling the rebuild
 
 ```powershell
-.\scripts\register_task.ps1              # daily at 09:00 local
-.\scripts\register_task.ps1 -Time 08:30  # different time
-.\scripts\register_task.ps1 -Unregister  # remove
+.\scripts\register_task.ps1                  # weekly, Saturday 09:00 local
+.\scripts\register_task.ps1 -Daily           # every day instead
+.\scripts\register_task.ps1 -DayOfWeek Sunday
+.\scripts\register_task.ps1 -Unregister      # remove
 ```
+
+**Weekly, not daily.** This dataset feeds only the Qlib training path, and the
+ML overlay is disabled — the daily MACD report reads yfinance directly and
+never touches the binary store. Daily rebuilds were two minutes of work per
+weekday producing something nothing consumed. Weekly keeps the data close
+enough to current that resuming the ML work costs one incremental run instead
+of a full 22-minute rebuild.
+
+Saturday captures Friday's session. A missed run is caught up whenever the
+machine is next on (`StartWhenAvailable`), and a run with no new session is a
+one-second no-op thanks to the `last_bar.txt` marker.
 
 Full rebuild each run, not an incremental append. At ~2 minutes the saving is
 not worth the failure mode: yfinance applies split adjustments retroactively,
