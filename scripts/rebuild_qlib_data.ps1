@@ -12,6 +12,16 @@
     Skips weekends and US market holidays, so a scheduled weekday run does not
     burn a download on a day with no new bar.
 
+    Two universes, S&P 500 first and then broad. They share one binary store
+    but each gets its own CSV directory: dump_all rebuilds the calendar and
+    all.txt from whatever CSVs it is handed, and each build only rewrites its
+    own symbols' bins. Broad matters because it is the only universe where
+    walk-forward found a signal (docs/ml-findings.md); until 2026-09-28 this
+    script refreshed only the S&P 500, so broad sat at its August build while
+    the S&P 500 stayed current. The S&P 500 goes first because it is quick
+    and the daily report's list -- a throttled broad download then leaves it
+    fresh, and the missing marker makes the retry redo both.
+
     Writes a dated log and prunes logs older than 30 days.
 
 .PARAMETER Start
@@ -20,15 +30,20 @@
 .PARAMETER Force
     Run even when the market was closed today.
 
+.PARAMETER SkipBroad
+    Rebuild the S&P 500 only (about 2.5 minutes instead of about 25).
+
 .EXAMPLE
     .\scripts\rebuild_qlib_data.ps1
     .\scripts\rebuild_qlib_data.ps1 -Force -Start 2020-01-01
+    .\scripts\rebuild_qlib_data.ps1 -Force -SkipBroad
 #>
 
 [CmdletBinding()]
 param(
     [string]$Start = "2015-01-01",
-    [switch]$Force
+    [switch]$Force,
+    [switch]$SkipBroad
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,7 +59,22 @@ function Write-Log {
     param([string]$Message, [string]$Level = "INFO")
     $line = "{0} {1,-7} {2}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Level, $Message
     Write-Output $line
-    Add-Content -Path $LogFile -Value $line -Encoding utf8
+
+    # Anything else holding the log open makes Add-Content fail, and under
+    # $ErrorActionPreference = "Stop" that used to end the whole run. Measured
+    # 2026-09-28: a Git Bash `tail -F` watching the log (and left orphaned
+    # after its shell was stopped) killed a rebuild between the sp500 and
+    # broad builds. A lost log line is not worth a lost rebuild, so retry,
+    # then carry on with the line on the console only.
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        try {
+            Add-Content -Path $LogFile -Value $line -Encoding utf8 -ErrorAction Stop
+            return
+        } catch [System.IO.IOException] {
+            Start-Sleep -Milliseconds (200 * $attempt)
+        }
+    }
+    Write-Warning "could not append to $LogFile after 5 attempts: $line"
 }
 
 function Test-MarketHoliday {
@@ -150,8 +180,7 @@ if (-not $Force) {
 
 Write-Log "starting full rebuild from $Start"
 
-# Full rebuild: fetch, dump, verify. Output goes to the log so a failure days
-# later is still diagnosable.
+# Output goes to the log so a failure days later is still diagnosable.
 #
 # Python's logging writes to stderr. Under Windows PowerShell 5.1, redirecting
 # a native command's stderr wraps each line in an ErrorRecord, which
@@ -159,13 +188,45 @@ Write-Log "starting full rebuild from $Start"
 # output would abort the run. Redirecting inside cmd keeps PowerShell out of
 # the stream entirely.
 $scriptPath = Join-Path $RepoRoot "us_qlib_data.py"
-$previousEap = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
+$sourceRoot = Join-Path $env:USERPROFILE ".qlib\stock_data"
 
-cmd /c "`"$Python`" `"$scriptPath`" --steps all --start $Start >> `"$LogFile`" 2>&1"
-$exitCode = $LASTEXITCODE
+function Invoke-Build {
+    param([string]$Label, [string]$Arguments)
 
-$ErrorActionPreference = $previousEap
+    Write-Log "[$Label] building"
+    $buildStarted = Get-Date
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    cmd /c "`"$Python`" `"$scriptPath`" --steps all --start $Start $Arguments >> `"$LogFile`" 2>&1" | Out-Null
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previousEap
+
+    $seconds = [math]::Round(((Get-Date) - $buildStarted).TotalSeconds)
+    if ($code -ne 0) {
+        Write-Log "[$Label] FAILED (exit $code) after ${seconds}s" "ERROR"
+    } else {
+        Write-Log "[$Label] OK in ${seconds}s"
+    }
+    # Write-Log also writes to the pipeline, so the caller reads the code from
+    # this script-scoped variable rather than from the function's output.
+    $script:LastBuildExit = $code
+}
+
+$builds = @(
+    @{ Label = "sp500"; Arguments = "--universe sp500 --source-dir `"$(Join-Path $sourceRoot 'us_source')`"" }
+)
+if (-not $SkipBroad) {
+    # --pause: Yahoo throttles a run of several thousand symbols and reports
+    # it as "possibly delisted"; the coverage check then fails the build.
+    $builds += @{ Label = "broad"; Arguments = "--universe broad --top-n 3000 --pause 2 --source-dir `"$(Join-Path $sourceRoot 'us_source_broad')`"" }
+}
+
+$exitCode = 0
+foreach ($build in $builds) {
+    Invoke-Build -Label $build.Label -Arguments $build.Arguments
+    if ($script:LastBuildExit -ne 0 -and $exitCode -eq 0) { $exitCode = $script:LastBuildExit }
+}
+
 $elapsed = ((Get-Date) - $started).TotalSeconds
 
 if ($exitCode -ne 0) {
@@ -177,7 +238,8 @@ if ($exitCode -ne 0) {
 Write-Log ("rebuild OK in {0:N0}s" -f $elapsed)
 
 # Record the session just captured, so a second run the same day is a no-op
-# and a machine that was off simply catches up on next start.
+# and a machine that was off simply catches up on next start. Only reached
+# when every build succeeded, so a failed broad build is retried in full.
 if (-not $Force) {
     Set-Content -Path (Join-Path $LogDir "last_bar.txt") `
                 -Value $previous.ToString("yyyy-MM-dd") -Encoding utf8

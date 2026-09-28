@@ -102,6 +102,10 @@ $action = New-ScheduledTaskAction `
 # caught up whenever the machine is next on rather than waiting a full week.
 #
 # Pass -Daily to restore the previous behaviour.
+#
+# The limit is 120 minutes because the rebuild covers the broad universe too:
+# about 25 minutes when Yahoo is cooperative, and the old 30-minute limit would
+# kill a slow run partway through the dump.
 if ($Daily) {
     $trigger = New-ScheduledTaskTrigger -Daily -At $Time
 } else {
@@ -111,7 +115,7 @@ if ($Daily) {
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -DontStopOnIdleEnd `
-    -ExecutionTimeLimit (New-TimeSpan -Minutes 30) `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 120) `
     -MultipleInstances IgnoreNew `
     -RestartCount 2 `
     -RestartInterval (New-TimeSpan -Minutes 10)
