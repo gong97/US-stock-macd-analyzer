@@ -16,8 +16,9 @@ whether or not anyone has retrained recently.
 **Off unless explicitly enabled.** Set US_QLIB_PRED_PATH to activate it. It
 used to default to "pred_broad.pkl", which meant a leftover file in the working
 directory silently switched the overlay on -- including on the S&P 500, where
-walk-forward measured Rank IC +0.008 (t=0.81, 4/9 windows positive) against
-+0.024 (t=5.69, 9/9) on the broad universe the model was trained for. An
+walk-forward measured Rank IC +0.007 (t=1.09, 5/9 windows positive) against
++0.029 (t=4.57, 8/9) on the broad universe the model was trained for (60 trees,
+re-measured 2026-09-28). An
 overlay that activates itself on a universe where it does not work is worse
 than no overlay, because the report looks the same either way.
 

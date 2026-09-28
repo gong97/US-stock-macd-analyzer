@@ -1,15 +1,9 @@
 # ML confirmation: where it works and where it does not
 
-Measured 2026-08-11. Raw per-window data in `walkforward_broad_vs_sp500.json`.
-
-> **Capacity caveat (2026-09-28).** Every walk-forward number below comes from
-> 1000-tree models: with no validation segment LightGBM silently disabled early
-> stopping. Production early-stopped at 23-39 trees, so these figures describe
-> a model 25-40x larger than the one the report would have used. Both paths now
-> grow a fixed 60 trees (`fit_fixed_capacity` in `us_qlib_lgb_params.py`).
-> Until the walk-forward is re-run at 60, read the table as evidence about the
-> features and universes, not about the deployed model. `--fixed-trees 1000`
-> reproduces the old setting.
+Measured 2026-08-11, re-measured 2026-09-28 at the deployed capacity (60
+trees). Per-window data: `walkforward_60trees_broad_vs_sp500.json` and
+`walkforward_60trees_sp500.json`; the August runs are in
+`walkforward_broad_vs_sp500.json`.
 
 ## Summary
 
@@ -17,11 +11,11 @@ The Qlib/Alpha158 model produces a real cross-sectional signal on a broad US
 universe and **no usable signal on the S&P 500**. The overlay is therefore off
 by default and must be enabled deliberately via `US_QLIB_PRED_PATH`.
 
-| configuration | training universe | scored on | mean Rank IC | t | positive windows |
-|---|---|---|---:|---:|---|
-| A | sp500 (497) | sp500 | +0.0131 | +1.06 | 6/9 |
-| B | broad (3000) | broad | **+0.0240** | **+5.69** | **9/9** |
-| C | broad (3000) | sp500 (497) | +0.0082 | +0.81 | 4/9 |
+| configuration | training universe | scored on | mean Rank IC | t | positive windows | August (1000 trees) |
+|---|---|---|---:|---:|---|---|
+| A | sp500 (497) | sp500 | +0.0181 | +1.77 | 6/9 | +0.0131, t +1.06, 6/9 |
+| B | broad (3000) | broad | **+0.0294** | **+4.57** | **8/9** | +0.0240, t +5.69, 9/9 |
+| C | broad (3000) | sp500 (497) | +0.0071 | +1.09 | 5/9 | +0.0082, t +0.81, 4/9 |
 
 Walk-forward: 9 expanding windows, 6-month steps, 2022-01 to 2026-06,
 30-day embargo between segments, label horizon 10 sessions.
@@ -29,25 +23,39 @@ Walk-forward: 9 expanding windows, 6-month steps, 2022-01 to 2026-06,
 B and C are **the same nine models**, fitted once per window and scored twice.
 The only difference is which names are included when computing the metric.
 
+### Why there are two runs
+
+The August run measured the wrong model. Walk-forward has no validation
+segment, so LightGBM silently disabled early stopping and every window grew
+1000 trees, while production early-stopped at 23-39. Both paths now grow a
+fixed 60 (`fit_fixed_capacity` in `us_qlib_lgb_params.py`); the table's main
+columns are that configuration.
+
+Tree count made no measurable difference. Paired across windows, B moved
++0.0054 (t +0.93, 6/9 better) and C -0.0011 (t -0.12, 4/9). The S&P 500 data
+was also refreshed between the runs, so those deltas mix both changes -- they
+bound the effect of tree count rather than isolate it. `--fixed-trees 1000`
+reproduces the August setting.
+
 ## The difference is real, not noise
 
-Paired test across the nine windows: **t = 2.08**, so the gap between B and C
-is statistically significant.
+Paired test of B against C across the nine windows: **t = +4.15** at 60 trees
+(+2.08 in August), so the gap is statistically significant, and more clearly
+so at the deployed capacity. On the S&P 500 the broad-trained model keeps 24%
+of its broad-universe Rank IC (34% in August).
 
-Narrowing 3000 names to 497 makes each daily estimate about `sqrt(3000/497)`
-= 2.46x noisier, which alone would widen the spread without moving the mean.
-Decomposing the observed change separates the two effects:
+A trained on the S&P 500 itself now edges C (+0.0110 paired, t +0.90, 6/9),
+but neither clears t = 1.96. Neither way of fitting finds a usable S&P 500
+signal.
 
-```
-                 mean ratio    std ratio
-pure noise          1.00          2.46
-observed            0.34          2.41
-```
-
-The std ratio matches the noise prediction almost exactly. **The mean does
-not** — it fell to 34%. Noise does not move a mean, so both things are true:
-the S&P 500 estimate is genuinely noisier *and* the underlying signal is
-genuinely weaker.
+**A retracted argument.** The August version of this section explained the
+gap by decomposition: narrowing 3000 names to 497 should make the estimate
+`sqrt(3000/497)` = 2.46x noisier, the observed std ratio was 2.41, so the
+leftover drop in the mean had to be real. At 60 trees the std ratio is
+**1.01**. The match did not replicate, and it was not a sound test to begin
+with -- that factor describes the noise in one day's IC, while the spread
+across six-month window means is dominated by regime changes between windows.
+The paired t above is the evidence; the decomposition is not.
 
 ## Why this was expected
 

@@ -350,10 +350,10 @@ drift apart.
 ### ML confirmation in the daily report
 
 > **Off by default, and not validated for the S&P 500.** Walk-forward over nine
-> windows measured Rank IC **+0.008 (t=0.81, 4/9 windows positive)** on the
-> S&P 500 against **+0.024 (t=5.69, 9/9)** on the broad 3,000-name universe —
-> the same nine models, differing only in which names were scored. The paired
-> difference is significant (t=2.08). Enable it only if you are trading the
+> windows, at the 60 trees production uses, measured Rank IC **+0.007 (t=1.09,
+> 5/9 windows positive)** on the S&P 500 against **+0.029 (t=4.57, 8/9)** on the
+> broad 3,000-name universe — the same nine models, differing only in which
+> names were scored. The paired difference is significant (t=4.15). Enable it only if you are trading the
 > broad universe. See [docs/ml-findings.md](docs/ml-findings.md).
 
 `us_qlib_predictor.py` reads the trained model's predictions and turns them
