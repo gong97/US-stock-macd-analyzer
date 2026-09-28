@@ -22,6 +22,57 @@ LGB_PARAMS = dict(
     max_depth=8,
     num_leaves=210,
     num_threads=int(os.environ.get("QLIB_LGB_NUM_THREADS", "4")),
+    # Only used when fixed_trees is 0: training then falls back to early
+    # stopping against the validation segment.
     num_boost_round=1000,
     early_stopping_rounds=50,
 )
+
+# Tree count for both production training and walk-forward. 0 in training
+# falls back to early stopping. Rationale in fit_fixed_capacity.
+DEFAULT_FIXED_TREES = 60
+
+
+def fit_fixed_capacity(model, dataset, n_trees: int, verbose_eval: int = 20) -> None:
+    """Grow exactly *n_trees* trees, no early stopping, into ``model.model``.
+
+    Why this exists (2026-09-28): walk-forward and production were training
+    different models. Walk-forward has no validation segment, so LightGBM
+    logs "Only training set found, disabling early stopping" and every window
+    grew the full 1000 rounds. Production early-stops on validation; the saved
+    models hold 23-39 trees (model_us.pkl 23, model_broad.pkl 39). The
+    walk-forward figures in docs/ml-findings.md therefore describe a model
+    25-40x larger than the one the daily report would have used.
+
+    Early stopping is also unreliable here in its own right. The A-share repo
+    measured it collapsing to a single tree in a month where validation Rank
+    IC was slightly negative, and measured a fixed 60 at no cost in its
+    walk-forward (Rank IC 0.0815 vs 0.0811). 60 is carried over from there;
+    it sits just above what US early stopping picked, but is not tuned for
+    this universe. Only the walk-forward can say whether it suits.
+
+    Why not a subclass: model_us.pkl is pickled whole, and a subclass would
+    have to be importable wherever it is unpickled. Only the fit step is
+    replaced; the saved object stays a native LGBModel.
+
+    Why no early-stopping callback at all, rather than a huge patience: with
+    the callback present LightGBM still truncates to best_iteration (the
+    A-share repo measured 300 rounds keeping 70 trees). qlib's LGBModel.fit
+    always builds that callback, which is why fit is bypassed rather than
+    configured.
+    """
+    import lightgbm as lgb
+
+    if int(n_trees) <= 0:
+        raise ValueError(f"n_trees must be positive, got {n_trees}")
+
+    ds_l = model._prepare_data(dataset)
+    ds, names = list(zip(*ds_l))
+    model.model = lgb.train(
+        model.params,
+        ds[0],
+        num_boost_round=int(n_trees),
+        valid_sets=ds,
+        valid_names=names,
+        callbacks=[lgb.log_evaluation(period=verbose_eval)],
+    )

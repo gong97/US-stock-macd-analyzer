@@ -53,7 +53,7 @@ import numpy as np
 import pandas as pd
 
 from us_qlib_handler import MAX_ABS_LABEL
-from us_qlib_lgb_params import LGB_PARAMS
+from us_qlib_lgb_params import DEFAULT_FIXED_TREES, LGB_PARAMS, fit_fixed_capacity
 
 # Reuse the training script's already-settled pieces rather than restating them.
 from us_train_qlib_model import (
@@ -192,6 +192,7 @@ def run_window(
     market: str = "sp500",
     label_horizon: int = LABEL_HORIZON,
     restrict_to: set[str] | None = None,
+    fixed_trees: int = DEFAULT_FIXED_TREES,
 ) -> dict | None:
     """Train one window's model and evaluate it on that window's test segment."""
     from qlib.contrib.model.gbdt import LGBModel
@@ -254,9 +255,10 @@ def run_window(
             },
         )
 
-        model = LGBModel(**{k: v for k, v in LGB_PARAMS.items()
-                            if k != "early_stopping_rounds"})
-        model.fit(dataset)
+        # Same capacity as production, so the walk-forward measures the model
+        # the report would actually use. See fit_fixed_capacity.
+        model = LGBModel(**LGB_PARAMS)
+        fit_fixed_capacity(model, dataset, fixed_trees)
 
     except Exception as exc:
         logger.warning("window %d failed: %s", window["index"], exc)
@@ -270,6 +272,7 @@ def run_window(
         "index": window["index"],
         "train": list(window["train"]),
         "test": list(window["test"]),
+        "num_trees": int(model.model.num_trees()),
         **{k: v for k, v in metrics.items() if k != "segment"},
     }
 
@@ -583,6 +586,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--qlib-data-dir", default=QLIB_DATA_DIR)
     parser.add_argument("--output", default="walkforward.metrics.json")
     parser.add_argument(
+        "--fixed-trees",
+        type=int,
+        default=DEFAULT_FIXED_TREES,
+        help=(
+            "Trees per window, matching production training. Results before "
+            "2026-09-28 were produced with the equivalent of 1000"
+        ),
+    )
+    parser.add_argument(
         "--max-windows",
         type=int,
         default=None,
@@ -619,6 +631,11 @@ def main() -> None:
         logger.error("no windows to evaluate; check the date range")
         sys.exit(1)
 
+    if args.fixed_trees <= 0:
+        # No validation segment here, so there is nothing to early-stop on.
+        logger.error("--fixed-trees must be positive in walk-forward")
+        sys.exit(1)
+
     logger.info(
         "%d window(s), %d-month steps, %d-day embargo",
         len(windows), args.step_months, args.embargo_days,
@@ -647,6 +664,7 @@ def main() -> None:
             market=args.market,
             label_horizon=args.label_horizon,
             restrict_to=restrict_to,
+            fixed_trees=args.fixed_trees,
         )
         if result:
             results.append(result)
@@ -669,6 +687,7 @@ def main() -> None:
             "market": args.market,
             "eval_market": args.eval_market,
             "label_horizon": args.label_horizon,
+            "fixed_trees": args.fixed_trees,
         },
         "summary": summary,
         "windows": results,

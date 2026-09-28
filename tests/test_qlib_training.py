@@ -264,7 +264,10 @@ def test_lgb_params_are_sane() -> None:
 
 
 def test_early_stopping_is_enabled() -> None:
-    """1000 rounds without it overfits a universe this size."""
+    """Kept for the --fixed-trees 0 fallback; the default is fixed capacity.
+
+    1000 rounds without it overfits a universe this size.
+    """
     assert LGB_PARAMS.get("early_stopping_rounds", 0) > 0
 
 

@@ -44,7 +44,7 @@ import numpy as np
 import pandas as pd
 
 from us_qlib_handler import MAX_ABS_LABEL
-from us_qlib_lgb_params import LGB_PARAMS
+from us_qlib_lgb_params import DEFAULT_FIXED_TREES, LGB_PARAMS, fit_fixed_capacity
 
 os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
 
@@ -351,6 +351,7 @@ def train(
     label_horizon: int = LABEL_HORIZON,
     model_path: Path | None = None,
     metrics_path: Path | None = None,
+    fixed_trees: int = DEFAULT_FIXED_TREES,
 ) -> bool:
     """Full training run: init, build dataset, fit, evaluate, predict, save."""
     import qlib
@@ -454,8 +455,14 @@ def train(
     try:
         model = LGBModel(**LGB_PARAMS)
         logger.info("training LightGBM (this takes a few minutes)...")
-        model.fit(dataset)
-        logger.info("training complete")
+        if fixed_trees:
+            logger.info("fixed capacity: %d trees, no early stopping", fixed_trees)
+            fit_fixed_capacity(model, dataset, fixed_trees)
+        else:
+            logger.info("early stopping on the validation segment")
+            model.fit(dataset)
+        num_trees = int(model.model.num_trees())
+        logger.info("training complete (%d trees)", num_trees)
     except Exception as exc:
         logger.exception("training failed: %s", exc)
         return False
@@ -472,6 +479,10 @@ def train(
             "test": [pred_start, pred_end],
         },
         "lgb_params": {k: v for k, v in LGB_PARAMS.items()},
+        # Without early stopping best_iteration is always 0, so the tree count
+        # is recorded separately. fixed_trees None means early stopping ran.
+        "fixed_trees": int(fixed_trees) if fixed_trees else None,
+        "num_trees": num_trees,
         "evaluation": {},
     }
 
@@ -596,6 +607,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--model-output", default="model_us.pkl")
     parser.add_argument("--metrics-output", default="train.metrics.json")
     parser.add_argument("--qlib-data-dir", default=QLIB_DATA_DIR)
+    parser.add_argument(
+        "--fixed-trees",
+        type=int,
+        default=DEFAULT_FIXED_TREES,
+        help="Grow exactly this many trees; 0 falls back to early stopping",
+    )
     return parser.parse_args()
 
 
@@ -642,6 +659,7 @@ def main() -> None:
         label_horizon=args.label_horizon,
         model_path=Path(args.model_output),
         metrics_path=Path(args.metrics_output),
+        fixed_trees=args.fixed_trees,
     )
 
     elapsed = (datetime.now() - started).total_seconds()

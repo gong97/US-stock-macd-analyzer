@@ -2,6 +2,15 @@
 
 Measured 2026-08-11. Raw per-window data in `walkforward_broad_vs_sp500.json`.
 
+> **Capacity caveat (2026-09-28).** Every walk-forward number below comes from
+> 1000-tree models: with no validation segment LightGBM silently disabled early
+> stopping. Production early-stopped at 23-39 trees, so these figures describe
+> a model 25-40x larger than the one the report would have used. Both paths now
+> grow a fixed 60 trees (`fit_fixed_capacity` in `us_qlib_lgb_params.py`).
+> Until the walk-forward is re-run at 60, read the table as evidence about the
+> features and universes, not about the deployed model. `--fixed-trees 1000`
+> reproduces the old setting.
+
 ## Summary
 
 The Qlib/Alpha158 model produces a real cross-sectional signal on a broad US
