@@ -135,6 +135,24 @@ def render_summary_html(summary: dict, generated_on: str) -> str:
     )
 
 
+def render_ml_notice_html(notice: str | None) -> str:
+    """The ML overlay's state, directly under the counters.
+
+    A failure is coloured because it is the only visible trace of it: with the
+    overlay switched on but not applied, every ticker row renders exactly as
+    it does with the overlay off.
+    """
+    if not notice:
+        return ""
+    failed = "NOT APPLIED" in notice
+    color = _NEG if failed else _MUTED
+    weight = "700" if failed else "400"
+    return (
+        f'<div style="color:{color};font-size:12px;font-weight:{weight};'
+        f'margin:2px 0 10px;">{html.escape(notice)}</div>'
+    )
+
+
 def render_market_trend_html(trend: dict | None) -> str:
     """Market trend panel, leading with the divergence conclusion.
 
@@ -360,6 +378,7 @@ def render_email_html(
     divergence_items: list[dict] | None = None,
     generated_on: str = "",
     attachments: list[str] | None = None,
+    ml_notice: str | None = None,
 ) -> str:
     """Assemble the full HTML email.
 
@@ -392,6 +411,7 @@ def render_email_html(
 
     head_html = (
         render_summary_html(summary or {}, generated_on)
+        + render_ml_notice_html(ml_notice)
         + render_market_trend_html(market_trend)
         + render_divergence_list_html(divergence_items or [])
     )

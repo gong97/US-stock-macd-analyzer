@@ -660,6 +660,7 @@ def build_email_body_lines(
     market_trend: dict | None = None,
     funnel: dict | None = None,
     exposure: dict | None = None,
+    ml_notice: str | None = None,
 ) -> list[str]:
     """Plain-text report body. Mirrors the HTML version's content exactly."""
     lines = [
@@ -669,8 +670,10 @@ def build_email_body_lines(
         f"Divergences: {summary['with_divergence']}"
         f" | Buy signals: {summary['buy_triggered']}"
         f" | Sell signals: {summary['sell_triggered']}",
-        "",
     ]
+    if ml_notice:
+        lines.append(ml_notice)
+    lines.append("")
 
     if market_trend:
         lines.extend(format_market_trend_lines(market_trend))
@@ -749,6 +752,7 @@ def _build_email_body(
     chart_paths: list[str] | None = None,
     market_trend: dict | None = None,
     funnel: dict | None = None,
+    ml_notice: str | None = None,
 ) -> str:
     """Render the HTML email body for *results*."""
     summary = build_report_summary(results)
@@ -761,6 +765,7 @@ def _build_email_body(
         market_trend=market_trend,
         funnel=funnel,
         exposure=exposure,
+        ml_notice=ml_notice,
     )
 
     attachments = attachment_names(chart_paths, run_id)
@@ -773,6 +778,7 @@ def _build_email_body(
         divergence_items=build_divergence_items(results),
         generated_on=f"{datetime.now().strftime('%Y-%m-%d %H:%M')} | run {run_id}",
         attachments=attachments,
+        ml_notice=ml_notice,
     )
 
 
@@ -783,6 +789,7 @@ def send_email_report(
     chart_paths: list[str] | None = None,
     market_trend: dict | None = None,
     funnel: dict | None = None,
+    ml_notice: str | None = None,
 ) -> None:
     """Compose and send the HTML email report via SMTP."""
     if not smtp_config.user or not smtp_config.password:
@@ -814,6 +821,7 @@ def send_email_report(
                 market_trend=market_trend,
                 funnel=funnel,
                 exposure=summarize_market_correlation(results),
+                ml_notice=ml_notice,
             )
         )
     )
@@ -824,6 +832,7 @@ def send_email_report(
             chart_paths=chart_paths,
             market_trend=market_trend,
             funnel=funnel,
+            ml_notice=ml_notice,
         ),
         subtype="html",
     )
@@ -877,7 +886,7 @@ def send_email_report(
                 logger.warning("send_email_report: failed to remove temp PDF %s", pdf_report_path)
 
 
-def enrich_with_ml_ranks(results: list[dict]) -> None:
+def enrich_with_ml_ranks(results: list[dict]) -> str | None:
     """Attach the model's cross-sectional rank and its verdict, in place.
 
     Separate from enrich_results because this is a batch operation: one file
@@ -887,19 +896,28 @@ def enrich_with_ml_ranks(results: list[dict]) -> None:
     Entirely optional. With no trained model the report is unchanged except
     that ml_status reads "ml_unavailable", which is the honest description --
     not an error, just no opinion.
+
+    Returns the report line describing the overlay's state (None when it is
+    off). When it was switched on but could not apply -- stale, missing,
+    unreadable -- the per-ticker rows look exactly as they do with it off, so
+    this line is the only place the reader learns it failed.
     """
     from signal_detector import apply_ml_confirmation, final_signal_label
-    from us_qlib_predictor import describe_rank, get_ml_ranks
+    from us_qlib_predictor import (
+        describe_ml_status,
+        describe_rank,
+        get_ml_overlay,
+    )
 
     tickers = [r["ticker"] for r in results if r.get("ticker") and not r.get("error")]
     if not tickers:
-        return
+        return None
 
     try:
-        ranks = get_ml_ranks(tickers)
+        ranks, ml_status = get_ml_overlay(tickers)
     except Exception as exc:
         logger.warning("ML ranking failed: %s", exc)
-        ranks = {}
+        ranks, ml_status = {}, {"state": "error", "detail": str(exc), "as_of": None}
 
     if ranks:
         logger.info("ML ranks available for %d/%d tickers", len(ranks), len(tickers))
@@ -927,6 +945,11 @@ def enrich_with_ml_ranks(results: list[dict]) -> None:
         result["final_signal_label"] = final_signal_label(
             final_score, status, base_label
         )
+
+    notice = describe_ml_status(ml_status)
+    if notice:
+        logger.info(notice)
+    return notice
 
 
 def enrich_results(
@@ -1078,7 +1101,7 @@ def _run_report_now() -> None:
     )
 
     enrich_results(results)
-    enrich_with_ml_ranks(results)
+    ml_notice = enrich_with_ml_ranks(results)
 
     # Market trend is a nice-to-have: a failure here must not cost us the
     # per-ticker report, which is the part that actually drives decisions.
@@ -1112,6 +1135,7 @@ def _run_report_now() -> None:
         chart_paths=chart_paths,
         market_trend=market_trend,
         funnel=funnel,
+        ml_notice=ml_notice,
     )
     logger.info("run_report_now: email report sent for run_id=%s", run_id)
 

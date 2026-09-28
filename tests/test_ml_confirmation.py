@@ -150,10 +150,14 @@ def test_non_finite_scores_are_dropped() -> None:
 # ── Loading predictions ───────────────────────────────────────────────────────
 
 
-def _prediction_series(days: int = 3, names: int = 20) -> pd.Series:
+def _prediction_series(
+    days: int = 3, names: int = 20, end: pd.Timestamp | None = None
+) -> pd.Series:
+    """Predictions ending *end* (default: today), as training writes them."""
+    end = end if end is not None else pd.Timestamp.today().normalize()
     index = pd.MultiIndex.from_product(
         [
-            pd.date_range("2026-01-01", periods=days, freq="B"),
+            pd.date_range(end=end, periods=days, freq="D"),
             [f"S{i:03d}" for i in range(names)],
         ],
         names=["datetime", "instrument"],
@@ -169,15 +173,39 @@ def test_missing_file_is_not_an_error(tmp_path: Path) -> None:
 
 def test_stale_predictions_are_ignored(tmp_path: Path) -> None:
     """A stale model ranks names on conditions that no longer hold."""
+    path = tmp_path / "old.pkl"
+    _prediction_series(end=pd.Timestamp.today().normalize() - pd.Timedelta(days=200)).to_pickle(path)
+
+    prediction, status = predictor.load_predictions_with_status(path)
+    assert prediction is None
+    assert status["state"] == "stale"
+
+
+def test_age_comes_from_the_dates_inside_not_the_file_time(tmp_path: Path) -> None:
+    """The bug this replaced: a freshly copied old file passed on its mtime.
+
+    Written just now, so its mtime is new -- but its predictions end 200 days
+    ago, and that is what decides.
+    """
+    path = tmp_path / "copied.pkl"
+    old_end = pd.Timestamp.today().normalize() - pd.Timedelta(days=200)
+    _prediction_series(end=old_end).to_pickle(path)
+
+    _, status = predictor.load_predictions_with_status(path)
+    assert status["state"] == "stale"
+    assert status["as_of"] == old_end.strftime("%Y-%m-%d")
+
+
+def test_old_mtime_on_fresh_content_still_loads(tmp_path: Path) -> None:
+    """The converse: an old file timestamp does not reject current predictions."""
     import os
 
-    path = tmp_path / "old.pkl"
+    path = tmp_path / "fresh.pkl"
     _prediction_series().to_pickle(path)
-
     ancient = (datetime.now() - timedelta(days=200)).timestamp()
     os.utime(path, (ancient, ancient))
 
-    assert predictor.load_predictions(path) is None
+    assert predictor.load_predictions(path) is not None
 
 
 def test_fresh_predictions_load(tmp_path: Path) -> None:
@@ -187,6 +215,21 @@ def test_fresh_predictions_load(tmp_path: Path) -> None:
     loaded = predictor.load_predictions(path)
     assert loaded is not None
     assert len(loaded) == 60
+
+
+def test_only_the_newest_date_is_ranked() -> None:
+    """A name whose last row is older must not join today's cross-section."""
+    index = pd.MultiIndex.from_tuples(
+        [
+            (pd.Timestamp("2026-06-01"), "OLD"),
+            (pd.Timestamp("2026-06-01"), "AAPL"),
+            (pd.Timestamp("2026-06-02"), "AAPL"),
+        ],
+        names=["datetime", "instrument"],
+    )
+    series = pd.Series([0.99, 0.10, 0.20], index=index)
+
+    assert predictor.latest_scores(series) == {"AAPL": pytest.approx(0.20)}
 
 
 def test_latest_score_per_symbol_is_used() -> None:
@@ -244,6 +287,40 @@ def test_explicit_path_enables_the_overlay(tmp_path: Path) -> None:
 
     ranks = predictor.get_ml_ranks(["S000", "S010"], pred_path=path)
     assert len(ranks) == 2
+
+
+def test_status_distinguishes_off_from_failed(tmp_path: Path, monkeypatch) -> None:
+    """Off needs no mention; asked-for-but-failed must reach the report."""
+    monkeypatch.setattr(predictor, "DEFAULT_PRED_PATH", "")
+    _, off = predictor.get_ml_overlay(["S000"])
+    assert off["state"] == "off"
+    assert predictor.describe_ml_status(off) is None
+
+    _, missing = predictor.get_ml_overlay(["S000"], pred_path=tmp_path / "typo.pkl")
+    assert missing["state"] == "missing"
+    assert "NOT APPLIED" in predictor.describe_ml_status(missing)
+
+
+def test_working_overlay_reports_its_date(tmp_path: Path) -> None:
+    path = tmp_path / "pred.pkl"
+    _prediction_series(days=1, names=40).to_pickle(path)
+
+    ranks, status = predictor.get_ml_overlay(["S000", "S010"], pred_path=path)
+    notice = predictor.describe_ml_status(status)
+
+    assert len(ranks) == 2
+    assert status["state"] == "ok"
+    assert pd.Timestamp.today().strftime("%Y-%m-%d") in notice
+    assert "2/2 watchlist names ranked" in notice
+
+
+def test_watchlist_absent_from_the_file_is_reported(tmp_path: Path) -> None:
+    path = tmp_path / "pred.pkl"
+    _prediction_series(days=1, names=40).to_pickle(path)
+
+    ranks, status = predictor.get_ml_overlay(["NOPE"], pred_path=path)
+    assert ranks == {}
+    assert status["state"] == "thin"
 
 
 def test_a_configured_path_that_is_missing_warns(tmp_path: Path, caplog) -> None:
