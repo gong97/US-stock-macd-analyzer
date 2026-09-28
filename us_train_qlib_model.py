@@ -188,6 +188,77 @@ def load_market_symbols(qlib_data_dir: str, market: str) -> set[str] | None:
     }
 
 
+def find_dead_feature_columns(features: pd.DataFrame) -> dict[str, list[str]]:
+    """Feature columns with no value at all, over the segment and on its last day.
+
+    The failure this catches is silent everywhere else. ChangeInstrument
+    against a symbol missing from the store yields NaN instead of raising, and
+    LightGBM accepts NaN as a routable value, so training, prediction and the
+    column-count check all pass. The A-share repo ran for weeks with its two
+    benchmark features permanently NaN -- one of them the model's top feature
+    -- and it only showed as a bearish skew in the daily scores.
+
+    Two checks, because the failures differ in shape. A benchmark missing
+    outright kills the column across the segment. A benchmark whose data stops
+    early (a refresh that skipped SPY) kills only the tail, and the last day is
+    the one the daily report reads.
+
+    Columns are checked individually rather than as a NaN fraction: sparse
+    columns are normal (long lookback windows on recent listings), but a
+    column with no value for any name is never legitimate.
+    """
+    if features is None or features.empty:
+        return {"segment": [], "latest_date": []}
+
+    dead_segment = [str(c) for c in features.columns[features.isna().all(axis=0)]]
+
+    # Named level: prepared frames are [datetime, instrument], but D.features
+    # is the reverse, and a positional level has already produced a wrong
+    # conclusion once in the A-share repo.
+    dates = features.index.get_level_values("datetime")
+    latest = features[dates == dates.max()]
+    dead_latest = [
+        str(c)
+        for c in latest.columns[latest.isna().all(axis=0)]
+        if str(c) not in dead_segment
+    ]
+    return {"segment": dead_segment, "latest_date": dead_latest}
+
+
+def check_feature_coverage(dataset, segment: str = "test") -> bool:
+    """Log and reject a segment whose feature matrix has a dead column."""
+    from qlib.data.dataset.handler import DataHandlerLP
+
+    try:
+        features = dataset.prepare(
+            segment, col_set="feature", data_key=DataHandlerLP.DK_I
+        )
+    except Exception as exc:
+        logger.error("segment %s: could not read features (%s)", segment, exc)
+        return False
+
+    dead = find_dead_feature_columns(features)
+    if dead["segment"]:
+        logger.error(
+            "segment %s: %d feature column(s) entirely NaN: %s -- if these "
+            "reference the benchmark, it is missing from the Qlib store",
+            segment, len(dead["segment"]), ", ".join(dead["segment"]),
+        )
+    if dead["latest_date"]:
+        logger.error(
+            "segment %s: %d feature column(s) entirely NaN on the last day: %s "
+            "-- a referenced series stops before the rest of the data",
+            segment, len(dead["latest_date"]), ", ".join(dead["latest_date"]),
+        )
+    if dead["segment"] or dead["latest_date"]:
+        return False
+
+    logger.info(
+        "segment %s: all %d feature columns populated", segment, features.shape[1]
+    )
+    return True
+
+
 def evaluate_segment(
     model, dataset, segment: str, restrict_to: set[str] | None = None
 ) -> dict | None:
@@ -450,6 +521,12 @@ def train(
         logger.info("dataset built")
     except Exception as exc:
         logger.exception("dataset construction failed: %s", exc)
+        return False
+
+    # Before fitting, so a dead column costs seconds rather than a full run.
+    # The test segment is the one pred.pkl is written from.
+    if not check_feature_coverage(dataset, "test"):
+        logger.error("refusing to train: predictions would be scored on dead features")
         return False
 
     try:

@@ -12,6 +12,8 @@ dataset.
 import re
 from datetime import datetime, timedelta
 
+import numpy as np
+import pandas as pd
 import pytest
 
 import us_train_qlib_model as trainer
@@ -693,3 +695,63 @@ def test_transforms_reach_both_paths_when_enabled() -> None:
     assert "infer_processors=extra_processors" in source
     assert "*extra_processors," in source
     assert "ENABLE_EXTRA_TRANSFORMS" in source
+
+
+# ── Dead feature columns ──────────────────────────────────────────────────────
+
+
+def _features(dates: int = 3, names: int = 4) -> pd.DataFrame:
+    idx = pd.MultiIndex.from_product(
+        [pd.date_range("2026-01-05", periods=dates), [f"S{i}" for i in range(names)]],
+        names=["datetime", "instrument"],
+    )
+    rng = np.random.default_rng(0)
+    return pd.DataFrame(
+        rng.random((len(idx), 3)), index=idx, columns=["KMID", "IDX_BETA60", "ROC60"]
+    )
+
+
+def test_healthy_features_have_no_dead_columns() -> None:
+    from us_train_qlib_model import find_dead_feature_columns
+
+    assert find_dead_feature_columns(_features()) == {"segment": [], "latest_date": []}
+
+
+def test_benchmark_missing_outright_kills_the_column() -> None:
+    """What ChangeInstrument returns when SPY is not in the store."""
+    from us_train_qlib_model import find_dead_feature_columns
+
+    frame = _features()
+    frame["IDX_BETA60"] = np.nan
+    assert find_dead_feature_columns(frame)["segment"] == ["IDX_BETA60"]
+
+
+def test_benchmark_stopping_early_is_caught_on_the_last_day() -> None:
+    """SPY ends a day early: the segment check alone would pass this."""
+    from us_train_qlib_model import find_dead_feature_columns
+
+    frame = _features()
+    last = frame.index.get_level_values("datetime").max()
+    frame.loc[frame.index.get_level_values("datetime") == last, "IDX_BETA60"] = np.nan
+    dead = find_dead_feature_columns(frame)
+    assert dead == {"segment": [], "latest_date": ["IDX_BETA60"]}
+
+
+def test_sparse_column_is_not_dead() -> None:
+    """Long lookbacks leave recent listings NaN; one value anywhere is enough."""
+    from us_train_qlib_model import find_dead_feature_columns
+
+    frame = _features()
+    frame["ROC60"] = np.nan
+    frame.iloc[-1, frame.columns.get_loc("ROC60")] = 0.1
+    assert find_dead_feature_columns(frame) == {"segment": [], "latest_date": []}
+
+
+def test_last_day_is_found_by_level_name_not_position() -> None:
+    """D.features orders the index [instrument, datetime]; position would pick names."""
+    from us_train_qlib_model import find_dead_feature_columns
+
+    frame = _features().swaplevel().sort_index()
+    last = frame.index.get_level_values("datetime").max()
+    frame.loc[frame.index.get_level_values("datetime") == last, "KMID"] = np.nan
+    assert find_dead_feature_columns(frame)["latest_date"] == ["KMID"]
