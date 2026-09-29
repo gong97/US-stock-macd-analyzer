@@ -1,0 +1,263 @@
+{
+  "generated_at": "2026-09-29T09:10:20",
+  "universe": "sp500",
+  "symbols": 501,
+  "signal_dates": [
+    "2016-01-04",
+    "2026-09-11"
+  ],
+  "horizon": 10,
+  "permutation": {
+    "draws": 200,
+    "thresholds": {
+      "bonus": 2.6317364983176454,
+      "danger": 1.7086347266382136
+    },
+    "median_of_maxima": {
+      "bonus": 0.9523216109851161,
+      "danger": -0.12436505501878253
+    }
+  },
+  "results": {
+    "B1_skill1_scored": {
+      "mean": -0.005521523110994026,
+      "t": -1.599964961940845,
+      "directional_t": -1.599964961940845,
+      "quarters": 43,
+      "share_in_direction": 0.4186046511627907,
+      "first_half_mean": -0.004463826772900891,
+      "second_half_mean": -0.006629585941377311,
+      "event_days": 2502,
+      "events": 67154,
+      "share_of_stock_days": 0.05136316528163924,
+      "median_excess_mean": 0.0001896279281936586,
+      "mean_excess_mean": -0.001148046227172017
+    },
+    "B2_skill2_scored": {
+      "mean": -0.010283375151492403,
+      "t": -2.1313758605244235,
+      "directional_t": -2.1313758605244235,
+      "quarters": 43,
+      "share_in_direction": 0.4186046511627907,
+      "first_half_mean": -0.007807400240817072,
+      "second_half_mean": -0.012877253629342748,
+      "event_days": 2162,
+      "events": 19286,
+      "share_of_stock_days": 0.014751020127195615,
+      "median_excess_mean": 0.0004058133054058999,
+      "mean_excess_mean": -0.0005843840772286057
+    },
+    "B3_skill5_scored": {
+      "mean": 0.014728069295025787,
+      "t": 1.1592891376780128,
+      "directional_t": 1.1592891376780128,
+      "quarters": 43,
+      "share_in_direction": 0.5348837209302325,
+      "first_half_mean": 0.009621333972896289,
+      "second_half_mean": 0.02007798248963764,
+      "event_days": 951,
+      "events": 2384,
+      "share_of_stock_days": 0.001823417607758703,
+      "median_excess_mean": 0.0013311151415109634,
+      "mean_excess_mean": -0.0001318222057307139
+    },
+    "B4_divergence": {
+      "mean": 0.0006308756163040832,
+      "t": 0.16157143505986524,
+      "directional_t": 0.16157143505986524,
+      "quarters": 43,
+      "share_in_direction": 0.5813953488372093,
+      "first_half_mean": -0.0009001176335207688,
+      "second_half_mean": 0.002234773306596785,
+      "event_days": 2688,
+      "events": 113345,
+      "share_of_stock_days": 0.08669264628834321,
+      "median_excess_mean": 0.0021281770896166563,
+      "mean_excess_mean": 0.0009901783196255565
+    },
+    "B5_score_ge_1": {
+      "mean": 0.0005231959236542015,
+      "t": 0.22153562520604123,
+      "directional_t": 0.22153562520604123,
+      "quarters": 43,
+      "share_in_direction": 0.5813953488372093,
+      "first_half_mean": -0.0007243087531389393,
+      "second_half_mean": 0.0018301055850565397,
+      "event_days": 2688,
+      "events": 192960,
+      "share_of_stock_days": 0.1475866869098655,
+      "median_excess_mean": 0.0013676417293027043,
+      "mean_excess_mean": 0.00017816184845287353
+    },
+    "B6_score_ge_2": {
+      "mean": -0.015296158490369203,
+      "t": -2.0683756880445117,
+      "directional_t": -2.0683756880445117,
+      "quarters": 43,
+      "share_in_direction": 0.37209302325581395,
+      "first_half_mean": -0.015130233730519303,
+      "second_half_mean": -0.015469984429259573,
+      "event_days": 2037,
+      "events": 9119,
+      "share_of_stock_days": 0.006974725320952858,
+      "median_excess_mean": 3.2114836358232424e-05,
+      "mean_excess_mean": -0.0012516985880210996
+    },
+    "D1_skill3": {
+      "mean": -0.0023972518252294815,
+      "t": -0.37764109328812745,
+      "directional_t": 0.37764109328812745,
+      "quarters": 43,
+      "share_in_direction": 0.5348837209302325,
+      "first_half_mean": -0.004913845101054809,
+      "second_half_mean": 0.0002391792256351449,
+      "event_days": 2158,
+      "events": 9440,
+      "share_of_stock_days": 0.007220244218641845,
+      "median_excess_mean": -0.00019667104061227292,
+      "mean_excess_mean": -0.0013167343568056822
+    },
+    "D2_skill4": {
+      "mean": -0.014973580881508321,
+      "t": -1.9385023473037348,
+      "directional_t": 1.9385023473037348,
+      "quarters": 43,
+      "share_in_direction": 0.627906976744186,
+      "first_half_mean": -0.024728677099573836,
+      "second_half_mean": -0.004753956272106353,
+      "event_days": 1320,
+      "events": 2329,
+      "share_of_stock_days": 0.0017813505069085652,
+      "median_excess_mean": -0.0013259921688586473,
+      "mean_excess_mean": -0.0023981197737157345
+    },
+    "R_skill1": {
+      "mean": -0.004716050934036524,
+      "t": -2.034407937394535,
+      "directional_t": -2.034407937394535,
+      "quarters": 43,
+      "share_in_direction": 0.3488372093023256,
+      "first_half_mean": -0.004956850119586861,
+      "second_half_mean": -0.004463785120602836,
+      "event_days": 2603,
+      "events": 111691,
+      "share_of_stock_days": 0.08542757383732269,
+      "median_excess_mean": 0.00048541551223024726,
+      "mean_excess_mean": -0.0009041199809871614
+    },
+    "R_skill2": {
+      "mean": -0.0009644150467591054,
+      "t": -0.2746199549712405,
+      "directional_t": -0.2746199549712405,
+      "quarters": 43,
+      "share_in_direction": 0.3953488372093023,
+      "first_half_mean": 0.0011474178709198792,
+      "second_half_mean": -0.0031768114367085195,
+      "event_days": 2542,
+      "events": 48454,
+      "share_of_stock_days": 0.03706035099259237,
+      "median_excess_mean": 0.0010236306115984917,
+      "mean_excess_mean": 8.74973920872435e-06
+    },
+    "R_skill5": {
+      "mean": 0.010818270493897155,
+      "t": 0.9587938219528933,
+      "directional_t": 0.9587938219528933,
+      "quarters": 43,
+      "share_in_direction": 0.4883720930232558,
+      "first_half_mean": 0.015461853069715531,
+      "second_half_mean": 0.005953564938277902,
+      "event_days": 1341,
+      "events": 4073,
+      "share_of_stock_days": 0.003115260032047482,
+      "median_excess_mean": 0.0022207011934369802,
+      "mean_excess_mean": 0.0007945995312184095
+    },
+    "R_skill6": {
+      "mean": -0.003349144765688997,
+      "t": -1.5939920925121593,
+      "directional_t": -1.5939920925121593,
+      "quarters": 43,
+      "share_in_direction": 0.3953488372093023,
+      "first_half_mean": -0.0051844767392957005,
+      "second_half_mean": -0.0014264160314343545,
+      "event_days": 2688,
+      "events": 600126,
+      "share_of_stock_days": 0.4590101993598152,
+      "median_excess_mean": 0.0008804048411548138,
+      "mean_excess_mean": -0.0004637904348783195
+    },
+    "R_divergence": {
+      "mean": 0.000678503593448275,
+      "t": 0.1733324496943856,
+      "directional_t": 0.1733324496943856,
+      "quarters": 43,
+      "share_in_direction": 0.627906976744186,
+      "first_half_mean": -0.000809661701113517,
+      "second_half_mean": 0.0022375339020368184,
+      "event_days": 2688,
+      "events": 114209,
+      "share_of_stock_days": 0.08735348219987991,
+      "median_excess_mean": 0.00211797165684402,
+      "mean_excess_mean": 0.0009795459918677807
+    }
+  },
+  "verdicts": {
+    "B1_skill1_scored": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "B2_skill2_scored": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "B3_skill5_scored": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": true
+    },
+    "B4_divergence": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "B5_score_ge_1": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "B6_score_ge_2": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "D1_skill3": {
+      "effective": false,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": false,
+      "quarters_in_direction": false,
+      "both_halves_in_direction": false
+    },
+    "D2_skill4": {
+      "effective": true,
+      "significantly_wrong_direction": false,
+      "t_clears_threshold": true,
+      "quarters_in_direction": true,
+      "both_halves_in_direction": true
+    }
+  }
+}

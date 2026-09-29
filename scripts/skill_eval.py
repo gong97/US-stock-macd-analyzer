@@ -100,6 +100,44 @@ Decided in advance
 Decision date: the first full run decides. Results go to
 docs/skill_eval_sp500.json; the script refuses to overwrite it.
 
+Results (2026-09-29, 503 symbols, signals 2016-01 to 2026-09, 200 draws)
+------------------------------------------------------------------------
+Thresholds: bonus 2.63, danger 1.71. dir t is t in the family's expected
+direction; halves are the mean within-day percentile minus 0.5.
+
+    flag                 dir t  quarters  halves             events  verdict
+    B1 skill1 scored     -1.60    42%     -0.0045 / -0.0066   67154  not effective
+    B2 skill2 scored     -2.13    42%     -0.0078 / -0.0129   19286  not effective
+    B3 skill5 scored     +1.16    53%     +0.0096 / +0.0201    2384  not effective
+    B4 divergence        +0.16    58%     -0.0009 / +0.0022  113345  not effective
+    B5 score >= 1        +0.22    58%     -0.0007 / +0.0018  192960  not effective
+    B6 score >= 2        -2.07    37%     -0.0151 / -0.0155    9119  not effective
+    D1 skill3            +0.38    53%     -0.0049 / +0.0002    9440  not effective
+    D2 skill4            +1.94    63%     -0.0247 / -0.0048    2329  EFFECTIVE
+
+**Verdict.** No bonus flag is effective: the composite score has no
+measurable edge on US large caps. None is significantly in the wrong
+direction by the registered rule (-2.63), though B2 and B6 lean negative in
+both halves -- "Strong Buy" (B6) sits 1.5 percentile points below the day's
+median in each half. That lean is a description, not a finding. Skill4
+(extreme danger) is effective; skill3 is not.
+
+Handling, as decided in advance: B5 and B6 both failed, so the proposal to
+the user is to stop sorting and labelling the report by the score. Nothing
+qualifies for removal as wrong-way. Both danger overrides stay; skill3 is
+recorded as unvalidated.
+
+Why the danger threshold (1.71) is below 1.96: the permuted maxima centre at
+-0.12, not near zero. Names that trip high-RV rules are volatile and, over
+2016-2026, outperformed on random dates of their own; shifting within each
+stock keeps that and removes only the timing. Skill4 underperforms its own
+stock's other days, which is the claim.
+
+Reported only: skill1 alone t -2.03 (35% of quarters), trend filter (skill6)
+alone -1.59, divergence alone +0.17. Median-relative excess of the bonus
+flags ranges from +0.00% (B6) to +0.21% (B4), around the +0.13% zero point;
+mean-relative from -0.13% (B6) to +0.10% (B4).
+
 Usage
 -----
     .\.venv\Scripts\python.exe scripts\skill_eval.py --smoke 5    # timing + counts only
