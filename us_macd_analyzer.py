@@ -29,6 +29,7 @@ import pandas as pd
 
 from signal_detector import (
     compute_composite_score,
+    danger_label,
     compute_relative_volume,
     skill_1_pullback_to_ma,
     skill_2_low_zone_activity,
@@ -1235,19 +1236,23 @@ def analyze_ticker(
     result["backtest_metrics"] = asdict(metrics)
     result["backtest_trades"] = [asdict(trade) for trade in trades]
 
-    composite_score, signal_label = compute_composite_score(df, has_macd_divergence=bullish is not None)
+    # The score is retired from the report (see signal_detector); it is kept
+    # only to gate the ML overlay. Its buy labels are not carried at all.
+    composite_score, _ = compute_composite_score(df, has_macd_divergence=bullish is not None)
     rv_series = compute_relative_volume(df["volume"]) if "volume" in df.columns else pd.Series(dtype=float)
     relative_volume = float(rv_series.iloc[-1]) if len(rv_series) > 0 and pd.notna(rv_series.iloc[-1]) else None
+    skill_3 = bool(skill_3_high_rv_risk(df))
+    skill_4 = bool(skill_4_high_zone_surge_risk(df))
     result["skills"] = {
         "skill_1": bool(skill_1_pullback_to_ma(df)),
         "skill_2": bool(skill_2_low_zone_activity(df)),
-        "skill_3": bool(skill_3_high_rv_risk(df)),
-        "skill_4": bool(skill_4_high_zone_surge_risk(df)),
+        "skill_3": skill_3,
+        "skill_4": skill_4,
         "skill_5": bool(skill_5_low_volume_consolidation(df)),
         "skill_6": bool(skill_6_trend_filter(df)),
         "relative_volume": relative_volume,
         "composite_score": composite_score,
-        "signal_label": signal_label,
+        "danger": danger_label(skill_3, skill_4),
     }
 
     chart_path = os.path.join(output_dir, f"{ticker}.png")
@@ -1277,7 +1282,13 @@ def run_analysis(
     slow: int = 26,
     signal_period: int = 9,
 ) -> list[dict]:
-    """Run analysis for all tickers, return sorted result list."""
+    """Run analysis for all tickers, returned in watchlist order.
+
+    ``order`` is accepted and ignored. It used to sort by the six-skill
+    composite score, which tested as having no edge on US large caps
+    (scripts/skill_eval.py) and is no longer a ranking. Watchlist order is the
+    user's own, and carries no claim the data does not support.
+    """
     os.makedirs(output_dir, exist_ok=True)
     results: list[dict] = []
 
@@ -1309,9 +1320,4 @@ def run_analysis(
             }
         results.append(result)
 
-    reverse = order.lower() != "asc"
-    results.sort(
-        key=lambda item: item.get("skills", {}).get("composite_score", 0.0),
-        reverse=reverse,
-    )
     return results

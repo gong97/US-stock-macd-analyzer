@@ -97,3 +97,26 @@ def test_compute_composite_score_classification_thresholds(
         assert score == 1.0
     else:
         assert score >= 2.0
+
+
+# ── Danger label (the report's only six-skill verdict) ───────────────────────
+
+
+def test_skill4_wins_when_both_danger_flags_fire() -> None:
+    """Skill 4 tested effective; skill 3 did not. The validated label must show."""
+    from signal_detector import EXTREME_DANGER_LABEL, danger_label
+
+    assert danger_label(skill_3=True, skill_4=True) == EXTREME_DANGER_LABEL
+
+
+def test_skill3_alone_is_labelled_unvalidated() -> None:
+    from signal_detector import danger_label
+
+    label = danger_label(skill_3=True, skill_4=False)
+    assert "Danger" in label and "unvalidated" in label
+
+
+def test_no_danger_no_label() -> None:
+    from signal_detector import danger_label
+
+    assert danger_label(skill_3=False, skill_4=False) is None

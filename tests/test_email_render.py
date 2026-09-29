@@ -173,8 +173,7 @@ def _row(**kw) -> dict:
         "name": "Apple Inc.",
         "signal": "buy",
         "summary": "ma_cross",
-        "signal_label": "Strong",
-        "composite_score": "4.20",
+        "danger": None,
         "relative_volume": "1.35",
         "skills_active": "pullback, trend",
         "market_corr": "+9.3%(R2 18 b0.47)",
@@ -188,8 +187,22 @@ def test_ticker_row_shows_key_fields() -> None:
     html = render_ticker_row_html(_row())
     assert "AAPL" in html
     assert "Apple Inc." in html
-    assert "4.20" in html
     assert "R2 18" in html
+
+
+def test_ticker_row_has_no_score_or_buy_label() -> None:
+    """Retired 2026-09-29: no measurable edge on US large caps (scripts/skill_eval.py)."""
+    html = render_ticker_row_html(_row(composite_score="4.20", signal_label="Strong Buy"))
+    for gone in ("4.20", "Score", "Label:", "Strong Buy", "Watch", "Final"):
+        assert gone not in html
+
+
+def test_ticker_row_shows_the_danger_label() -> None:
+    from signal_detector import EXTREME_DANGER_LABEL
+
+    html = render_ticker_row_html(_row(danger=EXTREME_DANGER_LABEL))
+    assert "Extreme Danger" in html
+    assert "Extreme Danger" not in render_ticker_row_html(_row())
 
 
 def test_ticker_row_flags_earnings() -> None:

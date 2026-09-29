@@ -492,10 +492,6 @@ def _summarize_result_for_email(result: dict) -> tuple[str, str]:
             ),
         )
 
-    signal_label = result.get("signal_label")
-    if signal_label:
-        return "-", signal_label
-
     if result.get("has_bullish_divergence"):
         return "-", "Bullish divergence"
     if result.get("has_bearish_divergence"):
@@ -572,7 +568,6 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
             if skills.get(key)
         ]
 
-        composite = skills.get("composite_score")
         rel_vol = skills.get("relative_volume")
 
         rows.append(
@@ -581,10 +576,7 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                 "name": result.get("name", ""),
                 "signal": signal,
                 "summary": summary,
-                "signal_label": skills.get("signal_label", "-"),
-                "composite_score": (
-                    f"{composite:.2f}" if isinstance(composite, (int, float)) else "-"
-                ),
+                "danger": skills.get("danger"),
                 "relative_volume": (
                     f"{rel_vol:.2f}" if isinstance(rel_vol, (int, float)) else None
                 ),
@@ -600,12 +592,6 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                 ),
                 "ml_rank_label": result.get("ml_rank_label"),
                 "ml_status": result.get("ml_status"),
-                "final_score": (
-                    f"{result['final_score']:.2f}"
-                    if isinstance(result.get("final_score"), (int, float))
-                    else None
-                ),
-                "final_signal_label": result.get("final_signal_label"),
                 "confluence": (result.get("confluence") or {}).get("strength"),
                 "confluence_note": (result.get("confluence") or {}).get("note"),
                 "weekly_phrase": weekly_phrase(result["weekly"])
@@ -704,9 +690,11 @@ def build_email_body_lines(
         detail = (
             f"  {row['ticker']} {row['name']}"
             f" | signal: {row['signal']}"
-            f" | score: {row['composite_score']}"
-            f" | label: {row['signal_label']}"
         )
+        if row.get("danger"):
+            detail += f" | {row['danger']}"
+        if row.get("skills_active"):
+            detail += f" | skills: {row['skills_active']}"
         if row.get("market_corr"):
             detail += f" | excess: {row['market_corr']}"
         if row.get("relative_volume") is not None:
@@ -930,7 +918,8 @@ def enrich_with_ml_ranks(results: list[dict]) -> str | None:
 
         skills = result.get("skills") or {}
         composite = skills.get("composite_score", 0.0)
-        base_label = skills.get("signal_label", "-")
+        # Only the danger label feeds the overlay now; it is what blocks it.
+        base_label = skills.get("danger") or "-"
         rank = ranks.get(result.get("ticker", ""))
 
         final_score, adjustment, status = apply_ml_confirmation(

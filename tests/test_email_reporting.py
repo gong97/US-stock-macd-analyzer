@@ -349,3 +349,32 @@ def test_auth_error_reports_shape_without_leaking_password() -> None:
     assert "exactly 16" in message
     # ...without ever echoing the credential itself.
     assert "not-an-app-password" not in message
+
+
+def test_run_analysis_keeps_watchlist_order(monkeypatch, tmp_path) -> None:
+    """The composite score no longer ranks anything; the watchlist order stands."""
+    import us_macd_analyzer
+
+    scores = {"AAA": 0.0, "BBB": 3.0, "CCC": 1.0}
+
+    def fake_analyze(ticker, **kwargs):
+        return {"ticker": ticker, "skills": {"composite_score": scores[ticker]}, "error": None}
+
+    monkeypatch.setattr(us_macd_analyzer, "analyze_ticker", fake_analyze)
+    results = us_macd_analyzer.run_analysis(
+        [("AAA", ""), ("BBB", ""), ("CCC", "")], output_dir=str(tmp_path)
+    )
+    assert [r["ticker"] for r in results] == ["AAA", "BBB", "CCC"]
+
+
+def test_plain_text_body_has_no_score_or_buy_label() -> None:
+    from us_macd_webapp import build_email_body_lines, build_report_summary
+
+    result = {
+        "ticker": "AAPL", "name": "Apple", "error": None,
+        "skills": {"composite_score": 2.0, "skill_1": True, "skill_6": True,
+                   "danger": None},
+    }
+    text = "\n".join(build_email_body_lines([result], "run", build_report_summary([result])))
+    assert "score:" not in text and "label:" not in text and "Strong Buy" not in text
+    assert "skills: pullback, trend" in text

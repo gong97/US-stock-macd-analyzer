@@ -364,6 +364,13 @@ into cross-sectional percentile ranks; `apply_ml_confirmation` in
 top quintile confirms, bottom quintile downgrades, the middle 60% is left
 alone.
 
+> **Since 2026-09-29 the report shows only the rank.** The six-skill composite
+> score that the model adjusts tested as having no edge on US large caps
+> (`scripts/skill_eval.py`), so the report no longer sorts or labels by it, and
+> the confirm/doubt verdicts built on it are not shown. Tickers appear in
+> watchlist order; the one six-skill verdict kept is the skill-4 "Extreme
+> Danger" flag, which tested effective.
+
 Two rules bound what the model is allowed to do:
 
 - **It cannot create a signal.** A composite score of 0 stays 0 no matter how

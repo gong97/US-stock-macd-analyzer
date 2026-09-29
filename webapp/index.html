@@ -53,13 +53,6 @@
         <input id="lookback" name="lookback" type="number" min="1" value="60" />
       </div>
       <div>
-        <label for="order">Order</label>
-        <select id="order" name="order">
-          <option value="desc">Descending score</option>
-          <option value="asc">Ascending score</option>
-        </select>
-      </div>
-      <div>
         <label for="fast">Fast EMA</label>
         <input id="fast" name="fast" type="number" min="1" value="12" />
       </div>
@@ -117,8 +110,7 @@
 
       const skills = result.skills || {};
       const skillItems = [
-        `Composite score: ${skills.composite_score ?? 'N/A'}`,
-        `Signal label: ${skills.signal_label ?? 'N/A'}`,
+        `Danger: ${skills.danger ?? 'none'}`,
         `Relative volume: ${skills.relative_volume ?? 'N/A'}`,
         `Skill 1: ${skills.skill_1 ?? 'N/A'}`,
         `Skill 2: ${skills.skill_2 ?? 'N/A'}`,
@@ -203,7 +195,6 @@
         codes_text: form.codes_text.value,
         period: Number(form.period.value),
         lookback: Number(form.lookback.value),
-        order: form.order.value,
         fast: Number(form.fast.value),
         slow: Number(form.slow.value),
         signal: Number(form.signal.value),

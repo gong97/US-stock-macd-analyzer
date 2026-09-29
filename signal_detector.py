@@ -19,6 +19,13 @@ Composite score formula: (s1 + s2 + s5) * s6 + macd_boost
   - Zeroed when Skill 3 or Skill 4 is active (danger override)
   - MACD divergence boost adds +1 when a bullish divergence is confirmed
 
+The composite score is retired from the report (2026-09-29). Tested on the
+S&P 500 2016-2026 (scripts/skill_eval.py, pre-registered), none of the bonus
+flags nor the score itself had a measurable edge, and "Strong Buy" leaned
+negative in both halves. The report no longer sorts or labels by it; the
+function stays for research and to gate the ML overlay. Skill 4 was the one
+effective flag, so danger_label is what the report shows.
+
 All text labels are English/ASCII only — no CJK characters.
 """
 
@@ -161,6 +168,25 @@ def skill_6_trend_filter(df: pd.DataFrame) -> bool:
 
     last_close = df["close"].iloc[-1]
     return bool(pd.notna(last_close) and last_close > sma20.iloc[-1])
+
+
+EXTREME_DANGER_LABEL = "🚨 Extreme Danger"
+DANGER_LABEL = "⚠️ Danger (unvalidated)"
+
+
+def danger_label(skill_3: bool, skill_4: bool) -> str | None:
+    """The report's only verdict from the six skills, or None.
+
+    Skill 4 wins when both fire: it is the flag that tested effective (t -1.94
+    against a permutation threshold of 1.71). compute_composite_score shows the
+    milder skill-3 label in that case, which understated the validated one.
+    Skill 3 failed the same test; it is kept as a guard, and its label says so.
+    """
+    if skill_4:
+        return EXTREME_DANGER_LABEL
+    if skill_3:
+        return DANGER_LABEL
+    return None
 
 
 def compute_composite_score(

@@ -293,6 +293,12 @@ def render_ticker_row_html(row: dict) -> str:
     # These decide whether the name is worth a look today.
     key_parts = [_kv("Signal ", row.get("signal", "-"), _HL)]
 
+    # The one six-skill verdict that tested effective (skill 4), plus skill 3
+    # as an unvalidated guard. The composite score and its buy labels are
+    # gone: no measurable edge on US large caps (scripts/skill_eval.py).
+    if row.get("danger"):
+        key_parts.append(_kv("", row["danger"], _NEG))
+
     # Confluence sits among the key fields because it changes what the signal
     # means: the same daily divergence is a continuation or a counter-trend
     # bounce depending on the weekly trend behind it.
@@ -302,27 +308,10 @@ def render_ticker_row_html(row: dict) -> str:
     elif confluence == "conflicting":
         key_parts.append(_kv("Weekly ", "conflicts", _NEG))
 
-    # The model's verdict, shown only when it actually had one. "neutral" and
-    # "ml_unavailable" are deliberately absent: a field that says nothing on
-    # most rows trains the eye to skip the column entirely.
-    ml_status = row.get("ml_status")
-    if ml_status == "confirmed":
-        key_parts.append(_kv("ML ", f"confirms ({row.get('ml_rank', '')})", _POS))
-    elif ml_status == "downgraded":
-        key_parts.append(_kv("ML ", f"doubts ({row.get('ml_rank', '')})", _NEG))
-
     if row.get("market_corr"):
         key_parts.append(
             _kv("Excess ", row["market_corr"], signed_color(row["market_corr"]))
         )
-
-    # The post-ML score is the one to act on, so it leads; the technical score
-    # moves to the detail line where the two can still be compared.
-    final_score = row.get("final_score")
-    if final_score is not None and ml_status in ("confirmed", "downgraded"):
-        key_parts.append(_kv("Final ", str(final_score), _HL))
-    else:
-        key_parts.append(_kv("Score ", str(row.get("composite_score", "-")), _HL))
 
     key_line = (
         f'<div style="margin-bottom:5px;line-height:1.9;">'
@@ -339,13 +328,10 @@ def render_ticker_row_html(row: dict) -> str:
             f'Patterns: {html.escape(", ".join(row["patterns"]))}</div>'
         )
 
-    # Everything else: kept in full, but small enough not to compete.
-    rest = [f'Label: {row.get("final_signal_label") or row.get("signal_label", "-")}']
-
-    # Keep the pre-ML score visible whenever the model moved it, so the
-    # adjustment can be checked rather than taken on faith.
-    if row.get("ml_status") in ("confirmed", "downgraded"):
-        rest.append(f'Technical: {row.get("composite_score", "-")}')
+    # Everything else: kept in full, but small enough not to compete. The ML
+    # rank is shown as a rank; its confirm/doubt verdicts were defined against
+    # the retired composite score, so they are not shown.
+    rest = []
     if row.get("ml_rank_label") and row.get("ml_rank_label") != "n/a":
         rest.append(f'ML rank: {row["ml_rank_label"]} ({row.get("ml_rank", "")})')
     if row.get("weekly_phrase"):
@@ -395,7 +381,7 @@ def render_email_html(
             f'<h3 style="font-size:15px;color:{_TEXT};margin:18px 0 4px;">'
             f"Six Skills &amp; MACD Entry Signals</h3>"
             f'<div style="color:{_MUTED};font-size:12px;margin-bottom:8px;">'
-            f"Sorted by composite score. Bold fields are the decision drivers; "
+            f"In watchlist order. Bold fields are the decision drivers; "
             f"the rest is on each ticker's second line.</div>"
             f"{rows_html}"
         )
