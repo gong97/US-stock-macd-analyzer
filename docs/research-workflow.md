@@ -1,0 +1,297 @@
+# Research workflow: from an anomaly in the report to a conclusion you can cite
+
+This is how a hypothesis gets tested here, and the ledger of what has already
+been settled. It is adapted from the A-share repo (Macd-Qlib-Analyzer), which
+paid for most of these rules with wrong conclusions first. Where a lesson was
+measured there and not here, it says **(A-share)** -- treat those numbers as
+warnings about the method, not as facts about US equities.
+
+The one rule the rest exists to protect: **write the pass/fail criteria before
+running the numbers.** A dataset can be reinterpreted until it says something;
+criteria fixed in advance are the only defence against that.
+
+---
+
+## 1. The flow
+
+```
+Daily report --anomaly--> diagnose
+                             |   which signal failed? wrong parameter? which regime?
+                             v
+                    register criteria        <- statistic, threshold, family, Holm
+                             |                  committed BEFORE any numbers are run
+                             v
+               +-- new feature / signal --+
+               +-- change how it's scored +   three kinds of output, not just
+               +-- change how it's shown -+   "a new strategy" (section 6)
+                             v
+                  single-split veto -> walk-forward
+                             v
+                   +---------+---------+
+                 passes             fails
+                   |                   |
+         wire in, off by default   record the negative result; the line is closed.
+         until a forward review    Same idea with new parameters = new hypothesis
+                   |                   |
+                   +--> back to the daily report <--+
+```
+
+Two things this picture is easy to get wrong:
+
+- **Validation is not the last step.** Registration is the gate *before* the
+  backtest. Put it at the end and it reads "test first, keep it if it looks good".
+- **Failing is an output, not a dead end.** Most lines get closed, and the
+  negative results are an asset (section 5): they stop the same idea being run
+  again under a new name.
+
+---
+
+## 2. Pre-registration template
+
+Start a new hypothesis with the docstring, then the code. Copy this skeleton:
+
+```
+r"""<one sentence: what is being tested>
+
+Why test this / what came before
+--------------------------------
+<the observation that prompted it, with date and the script it came from.
+ If re-examining an old conclusion, say what might have been wrong last time>
+
+Results already seen before writing these rules (not part of this test)
+-----------------------------------------------------------------------
+<every number looked at before the criteria were written: descriptive stats,
+ smoke runs, correlations. This is the line between "before" and "after".>
+
+Definitions
+-----------
+<universe, horizon, return definition, excess over what, how t is computed,
+ which samples are excluded. Call out anything that differs from section 3>
+
+Pre-registered criteria (written <date>, before <what had not been run>)
+------------------------------------------------------------------------
+<numbered conditions that must ALL hold to pass>
+
+Reported but not used to decide
+-------------------------------
+<metrics that will be computed but cannot overturn the verdict>
+
+Decided in advance
+------------------
+- pass -> <what happens, including what must be solved before it ships>
+- fail -> <the line closes; what would count as a new hypothesis>
+- <other outcomes -> what then>
+"""
+```
+
+The two sections people skip are "already seen" and "decided in advance".
+They are exactly the ones that stop self-deception.
+
+---
+
+## 3. Standard definitions
+
+New tests use these unless the docstring says why not.
+
+| Item | Default |
+|---|---|
+| Label | `close[t+10] / open[t+1] - 1`: enter at the next open, 10 sessions. Same as `us_qlib_handler.py` |
+| Bad labels | \|return\| > 200% masked (retroactive split adjustments; `MaskExtremeLabel`) |
+| Universes | Train on `broad` (top 3000 by median dollar volume, close >= $5). Score on `broad` and on `sp500` |
+| Cross-sectional metric | Rank IC per day, grouped by the **named** `datetime` level |
+| Walk-forward | `--first-train-end 2021-12-31 --step-months 6 --embargo-days 30`, 9 windows, 60 trees. Fix `--last-test-end` when comparing runs |
+| t across windows | `mean / (std / sqrt(n))`; windows are embargoed and test segments do not overlap |
+| Pass | t >= threshold **and** a stated n/m of windows improve -- both, always (section 4.2) |
+| Excess return in event tests | Report mean-relative and median-relative; judge median-relative against its zero point (below) |
+
+### Mean or median
+
+**(A-share)** 10-day returns had a cross-sectional skew of 2.05, and the same
+predictions scored -0.03% (t -0.05) by mean and +1.31% (t 2.45) by median --
+opposite conclusions. A mean can be carried by a few lottery tickets.
+
+US skew, measured 2026-09-28 (`scripts/median_zero_point.py`):
+
+| universe | stock-days | skew (median day) | zero point of median-relative excess |
+|---|---:|---:|---:|
+| sp500 | 1,307,571 | +0.38 | +0.13% |
+| broad | 7,123,587 | +1.70 | +0.31% |
+
+So on the S&P 500 the mean is much less distorted than in A-shares, while
+broad is closer to the A-share case. Either way, **median-relative excess is
+positive for any random set of stock-days**, and a result has to beat that
+zero point, not zero. Mean-relative excess has a zero point of exactly 0 by
+construction; Rank IC is rank-based and unaffected.
+
+Use the mean when the question is what holding the thing earns: an index,
+or an equal-weighted basket you would actually hold.
+
+---
+
+## 4. Pitfalls that have produced wrong conclusions
+
+Check a new design against each of these.
+
+**1. Families and Holm.** Hypotheses registered together get Holm-adjusted
+thresholds: sort by t descending, the i-th (from 0) needs `z(1 - a/(m-i))`,
+one-sided a = 0.025, stop at the first failure. m=2 gives 2.24 / 1.96; m=7
+puts the first at 2.69. **(A-share)** TERM_BETA60 at t=+2.18 with 6/7
+windows would have passed alone (1.96) and failed as one of two (2.24). That
+is the price of registering together -- it is the rule, not bad luck.
+
+**2. Adding a column moves the IC by itself. (A-share)** Even a pure-noise
+column changes LightGBM's column sampling and the trees grow differently.
+Hence "t >= threshold" and ">= n/m windows improve" are always required
+together. Three macro betas there had per-window deltas correlated +0.87 to
++0.94 with each other -- that was measuring "one more column", not the factor.
+
+**3. The statistic can be biased on its own.** Section 3's zero point is the
+US instance. **(A-share)** A technical signal at +0.82% (t 2.45) sat on a
+zero point of +0.93%; it was found by permutation, where 3 of 3 shuffled runs
+also cleared t 2.45. **Before using a new statistic, measure where it sits for
+random samples.**
+
+**4. A second look at the same data needs a half-split check.** Re-scoring an
+old conclusion with a new statistic is a second chance. Add "both halves of
+the period must agree in sign" -- a result carried by noise rarely holds in
+both halves.
+
+**5. Sweeping variants raises the bar, by an amount only permutation can
+tell. (A-share)** 57 threshold variants: best observed t=+2.89, permutation
+threshold 5.74, permutation *median* +2.31. Pure noise in that design
+routinely produced t 2.3. Read at 1.96 it gave a string of "significant"
+results and a monotone trend (+2.47 / +2.61 / +2.77) begging for a story.
+**Monotonicity is not evidence**: neighbouring thresholds share most of their
+events and must move smoothly.
+
+**6. "Could not detect" comes in two kinds. (A-share)** Deleting the model's
+top feature was *not detected* by the walk-forward A/B, and power calibration
+showed 80% detection needs a Rank IC change of about 0.01; single features
+contribute 0.001-0.003. So "no increment" there reads as "not detectable",
+never "useless". **The US walk-forward has not been power-calibrated**: until
+it is, every US "no increment" carries the same caveat.
+
+**7. Measure the model that ships.** Walk-forward here grew 1000 trees per
+window (no validation segment silently disables early stopping) while
+production early-stopped at 23-39. The walk-forward was validating a
+different model. Both now grow a fixed 60; see `fit_fixed_capacity`.
+
+**8. A cheap veto can close a line but not prove harm.** Residual momentum and
+industry-relative features lost on a single split (+0.0291 -> -0.0091) and
+the pre-set veto skipped the walk-forward. Correct use -- but the 0.038 gap
+was inside the 0.031 window-to-window std, so the ledger says "did not help",
+not "hurts".
+
+**9. Decomposition arguments need to replicate too.** The claim that the
+S&P 500's wider spread matched sqrt(N) noise exactly (2.41 vs 2.46) became
+1.01 at 60 trees, and compared one-day noise with six-month regime spread in
+the first place. Retracted in favour of the paired t.
+
+**10. Silent data failures.** Qlib's `ChangeInstrument` returns NaN, not an
+error, when the referenced symbol is missing; LightGBM accepts NaN.
+**(A-share)** the model's top feature ran permanently NaN for weeks. Training
+now refuses a feature column that is entirely NaN (`check_feature_coverage`).
+And `D.features` indexes `[instrument, datetime]` while predictions are
+`[datetime, instrument]`: **(A-share)** `groupby(level=0)` once reversed a
+conclusion. Always group by the level's name, and print `nunique()` of the
+groups to check.
+
+### Tools that go with these
+
+- **Permutation**: shift each event date by k sessions (|k| >= 30, drawn from
+  +/-[30, 600], 200 draws), keeping event count, clustering and calendar
+  distribution while breaking the link to later returns. This measures the
+  false-positive rate *of the criteria*, not the signal again.
+- **Positive control**: remove a feature known to matter and check the A/B
+  can see it. If it cannot, a negative result means nothing.
+
+Neither is ported as a script yet; the A-share repo's
+`scripts/tech_signal_permutation.py` and `scripts/ab_positive_control.py` are
+the models.
+
+---
+
+## 5. The ledger
+
+**Use it first**: when an idea comes up again, check here before anything
+else. Re-testing a closed line needs a new reason, not new parameters.
+
+```
+python scripts/ledger.py check momentum     # a closed line exits non-zero
+python scripts/ledger.py due                # forward reviews due or near
+python scripts/ledger.py render --write     # regenerate the tables below
+```
+
+The source of truth is [research_ledger.jsonl](../research_ledger.jsonl), one
+conclusion per line, in version control. The tables below are generated from
+it; `tests/test_ledger.py` fails if they differ. **Edit the ledger, then
+render -- never edit the tables by hand.**
+
+When adding an entry, fill `aliases` generously. The title says "residual
+momentum"; six months later the question is "did we try sector factors?". A
+miss reads as "new idea" and the closed line gets run again.
+
+<!-- ledger:begin (generated by scripts/ledger.py render --write) -->
+### Closed lines (negative results)
+
+| Hypothesis | Conclusion | Numbers | Source |
+| --- | --- | --- | --- |
+| ML overlay on the S&P 500 | No usable signal on large caps, trained either way; the overlay is off by default and warns when pointed at the S&P 500. Consistent with the literature on technical signals in large caps (see ml-findings). Retrying needs a large-cap-native input (options, analyst revisions), not another tuning pass. | broad-trained: +0.0071, t=+1.09, 5/9; S&P-trained: +0.0181, t=+1.77, 6/9 | [docs/ml-findings.md](../docs/ml-findings.md) |
+| sqrt(N) noise decomposition as evidence for the broad vs S&P 500 gap | Retracted. The match did not replicate, and the test was unsound: sqrt(3000/497) describes one day's IC noise, while the spread of six-month window means is dominated by regime changes. The paired t is the evidence. | std ratio 2.41 with 1000 trees vs 2.46 predicted; 1.01 at 60 trees | [docs/ml-findings.md](../docs/ml-findings.md) |
+| Residual momentum and industry-relative features added to Alpha158 | The veto set in advance (no single-split gain means no walk-forward) fired. Shows the features did not help; does not show harm: the 0.038 gap is inside the 0.031 window-to-window std. Standalone Rank IC (+0.0272 combined) misled because the information is already in Alpha158 (residual vs raw momentum rho 0.91). Off behind US_QLIB_EXTRA_TRANSFORMS. A retry on the broad universe is a new hypothesis and needs registering. | S&P 500-scored test Rank IC +0.0291 -> -0.0091 (single split, early-stopped model) | `b4b89cb` |
+
+### Established
+
+| Conclusion | Numbers | Source |
+| --- | --- | --- |
+| Qlib/Alpha158 model ranks the broad universe | mean Rank IC +0.0294, t=+4.57, 8/9 windows (60 trees; 1000 trees in August: +0.0240, t=+5.69, 9/9) | [docs/walkforward_60trees_broad_vs_sp500.json](../docs/walkforward_60trees_broad_vs_sp500.json) |
+| The broad-trained model is weaker on the S&P 500 than on broad | paired Rank IC gap +0.0223, t=+4.15; S&P 500 keeps 24% of the broad Rank IC (August, 1000 trees: t=+2.08, 34%); 9 paired windows | [docs/walkforward_60trees_broad_vs_sp500.json](../docs/walkforward_60trees_broad_vs_sp500.json) |
+| Fixed 60 trees in training and walk-forward | paired vs 1000 trees: broad +0.0054 (t=+0.93, 6/9), broad->S&P 500 -0.0011 (t=-0.12, 4/9) | [us_qlib_lgb_params.py](../us_qlib_lgb_params.py) |
+| Median-relative excess has a positive zero point on US data | 10-session excess over the day's median, random stock-day: S&P 500 +0.13% (skew +0.38), broad +0.31% (skew +1.70) | [scripts/median_zero_point.py](../scripts/median_zero_point.py) |
+
+### Forward reviews pending
+
+| Item | Due | Rule |
+| --- | --- | --- |
+| (none yet) |  |  |
+<!-- ledger:end -->
+
+The US ledger starts 2026-09-28 with conclusions reached before this workflow
+existed. Their thresholds were applied when the results were read, not
+registered beforehand; the entries say so.
+
+---
+
+## 6. Three kinds of output
+
+A diagnosis does not have to end in a new strategy. In the A-share repo the
+second and third kinds were at least as common as the first.
+
+**1. A new feature or signal.** Ship it wired in but **off by default** until a
+forward review. Solve data availability before the production path: a guard
+that stops output when its input goes stale, never a silent fallback.
+
+**2. A change to how things are scored.** These affect every past conclusion;
+say which ones need re-examining and which do not.
+
+**3. A change to how the report reads.** Often the finding is not "add a
+signal" but "this signal belongs on a different layer of the report". Here:
+the ML overlay is off by default and warns when pointed at the S&P 500
+(`us_qlib_predictor.py`), and when it is on but not applied, the report says
+so instead of looking like it was never enabled.
+
+---
+
+## 7. New-hypothesis checklist
+
+- [ ] `python scripts/ledger.py check <words>`: already in the ledger? Then it needs a **new reason**, not new parameters
+- [ ] Registered together with others? Family size, Holm thresholds
+- [ ] Docstring: why / already seen / definitions / criteria / reported-only / what pass and fail each lead to
+- [ ] Criteria require both a t threshold and n/m windows
+- [ ] Re-examining an old conclusion? Add the half-split condition
+- [ ] New statistic? Measure its zero point on random samples first
+- [ ] Measuring the configuration that ships (trees, universe, label)?
+- [ ] **Commit the docstring**, then run
+- [ ] After: record the conclusion in the most relevant file's comments; first line of the commit message says pass / fail
+- [ ] After: append to `research_ledger.jsonl` with full `aliases`, then `ledger.py render --write`
+- [ ] Forward review? `status: pending` with a `review_date`, so `ledger.py due` remembers instead of you

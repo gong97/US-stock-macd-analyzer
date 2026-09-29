@@ -355,6 +355,8 @@ drift apart.
 > broad 3,000-name universe — the same nine models, differing only in which
 > names were scored. The paired difference is significant (t=4.15). Enable it only if you are trading the
 > broad universe. See [docs/ml-findings.md](docs/ml-findings.md).
+> New hypotheses start with [docs/research-workflow.md](docs/research-workflow.md)
+> and `python scripts/ledger.py check <words>`.
 
 `us_qlib_predictor.py` reads the trained model's predictions and turns them
 into cross-sectional percentile ranks; `apply_ml_confirmation` in

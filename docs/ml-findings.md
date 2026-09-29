@@ -168,11 +168,19 @@ helps long-short portfolios in ~78% of trials but long-only in only ~20%.
 
 ## Reproducing
 
+The weekly `QlibUS-DailyRebuild` task keeps both universes current
+(`scripts/rebuild_qlib_data.ps1`). To rebuild by hand, or run the 2026-09-28
+comparison:
+
 ```bash
-python us_qlib_data.py --steps all --universe broad --top-n 3000 --min-price 5
-python write_sp500_subset.py
-python us_walk_forward.py --market broad --eval-market sp500 --step-months 6 \
-    --output walkforward_bc.json
+powershell -File scripts/rebuild_qlib_data.ps1 -Force
+python us_walk_forward.py --market broad --eval-market sp500     --first-train-end 2021-12-31 --last-test-end 2026-08-11     --step-months 6 --embargo-days 30 --output walkforward_bc.json
+python us_walk_forward.py --market sp500     --first-train-end 2021-12-31 --last-test-end 2026-08-11     --step-months 6 --embargo-days 30 --output walkforward_a.json
 ```
 
-Roughly 6-7 hours: each window fits a full LightGBM model on 3000 names.
+At 60 trees the broad run took 87 minutes and the S&P 500 run 14 (measured
+2026-09-28); dataset construction dominates. The August 1000-tree runs took
+6-7 hours. `--fixed-trees 1000` reproduces those.
+
+New hypotheses about the model go through docs/research-workflow.md, and the
+conclusions above are in research_ledger.jsonl.
