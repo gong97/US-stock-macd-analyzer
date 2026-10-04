@@ -80,6 +80,35 @@ Decided in advance
 - Nothing changes in this repo's report without the user. If R2 holds, propose a "don't chase" note like
   the A-share report's (A-share commit 0c9eebe); if it fails, say so.
 
+Results (2026-10-04, broad 3000 / sp500 501 symbols, signals 2016-01 ~ 2026-09, 200 draws)
+---------------------------------------------------------------------------------------
+dir t = t in the underperform direction; mean / halves are within-day percentile minus 0.5.
+
+    item              mean     dir t  thresh  under  halves              verdict | A-share
+    R1 REV broad     -0.0089   4.65   2.49    72%   -0.0117 / -0.0059   HOLDS   | -0.029, t 8.99 / 9.14
+    R2 REV sp500     -0.0021   0.93   2.49    60%   -0.0052 / +0.0011   fails   | large caps t 5.62
+    O1 OH_A broad    -0.0170   3.77   4.87    72%   -0.0258 / -0.0077   fails   | t 6.24
+    O2 OH_B broad    -0.0213   4.62   4.87    79%   -0.0219 / -0.0205   fails   | t 6.60
+
+Reading, as decided in advance:
+- **Short-term reversal exists on US stocks, at about a third of the A-share size**, and weaker in the
+  second half (-0.0117 -> -0.0059). On the S&P 500 it is absent: large-cap winners do not lag. The
+  A-share large-cap result (t 5.62) has no US counterpart -- the "bullish signals underperform" pattern
+  is largely an A-share (and US small-cap) phenomenon.
+- **Overheating does not clear the bar.** Both rules lean negative in both halves (79% of quarters for
+  B), but the threshold is high because the permuted maxima centre at +3.15: names that trip these rules
+  underperform on random dates of their own too. Most of what the rules catch is *which* stocks (volatile
+  small caps), not *when*. In A-shares the timing itself carried the effect.
+
+Reported only (cannot overturn the above):
+- LOSER (bottom 20% by 5-day return): broad +0.0023 (dir t -1.07, no clear effect); **sp500 +0.0094,
+  dir t -4.44, 77% of quarters outperform -- large-cap losers rebound**. Survivorship pushes exactly this
+  way (losers that kept falling until delisted are missing), so treat it as an upper bound. A-share
+  losers did not rebound.
+- Mean-relative excess for REV broad is -0.01%, near zero while the percentile is -0.0089: US winners'
+  returns are right-skewed (a few keep running), so the typical winner lags but the average does not.
+- OH_A / OH_B on the S&P 500: about zero (dir t -0.01 / -0.13).
+
 Usage
 -----
     python scripts/replicate_cross_section.py --smoke   # event counts only, no returns
