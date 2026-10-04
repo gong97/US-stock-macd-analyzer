@@ -84,6 +84,30 @@ Decided in advance
 - Part 2 a cell holds -> that rule improves risk-adjusted returns for that volatility group in the US, unlike
   A-shares. None holds -> same conclusion as A-shares. No report change without the user either way.
 
+Results (2026-10-04; eligible 2017-12-21 ~ 2026-10-02; 200 draws each)
+----------------------------------------------------------------------
+The first full run crashed before computing any spread (`(index < date).to_numpy()` on a numpy array);
+fixed in place, nothing had been printed or written.
+
+Part 1 (threshold t >= +4.01, null median +0.95; mean r20 +1.17%) -- **none holds, as in A-shares**:
+    item       days  episodes  spread   t      halves            beat    dd on/off      | A-share
+    A breadth   114     19     +0.94%  +0.75  +0.43% / +1.40%   11/19  -5.3% / -3.1%   | +0.92%, t 0.70
+    B new lows  119     21     +0.54%  +0.51  -1.18% / +2.02%   13/20  -5.4% / -3.1%   | +1.73%, t 1.87
+    C drop      117     12     +1.70%  +1.00  +3.87% / -1.06%    6/12  -5.4% / -3.1%   | +2.94%, t 2.37
+    D volume    133      6     -1.89%  -1.00  too few to judge                         | +2.10%, t 1.00
+Same shape as A-shares: small positive spreads, not significant, and deeper drawdowns while holding.
+
+Part 2 (threshold dSharpe >= +0.250, null median +0.003; 165 stocks per tercile) -- **none holds; every
+cell is negative**, worse than A-shares:
+    pooled 495:  R1 trend-200 -0.165 (19% of stocks better), R2 stop-15% -0.109 (21%), R3 vol sizing -0.049 (22%)
+    by tercile:  R1 -0.211 / -0.153 / -0.130   R2 -0.089 / -0.119 / -0.118   R3 -0.036 / -0.060 / -0.051
+    (low / mid / high vol); trend and stop cut annual return 2.3~6.0 points for 4~15 points less drawdown.
+Per-rule thresholds (reported, not used): R1 +0.250, R2 +0.036, R3 +0.045 -- the A-share design issue
+(R3 judged against a threshold set by R1) does not change anything here: R3 is negative.
+Caveat that matters here: the universe is survivors, whose buy-and-hold is inflated (they all made it to
+2026), and 2017~2026 was a strong US bull market. Both push towards "just hold". Vol sizing turned from a
+small positive in A-shares to a small negative here.
+
 Usage
 -----
     python scripts/replicate_timing.py --smoke   # trigger and episode counts only, no returns
@@ -238,7 +262,7 @@ def spread(f: pd.DataFrame, flag: np.ndarray, col: str, mask=None) -> dict:
 
 def part1(f, flags, rng) -> dict:
     base = float(f.loc[f["eligible"], f"r{PRIMARY}"].mean())
-    first = (f.index < SPLIT).to_numpy()
+    first = np.asarray(f.index < SPLIT)
     res = {}
     r = f[f"r{PRIMARY}"].to_numpy()
     for k, flag in flags.items():
