@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import html as html_lib
+
 import pytest
 
 from us_email_render import (
+    MACD_EVIDENCE,
+    _MUTED,
     _NEG,
     _POS,
     parse_signed_percent,
@@ -69,18 +73,16 @@ def test_summary_renders_all_counters() -> None:
         "2026-08-05 09:30",
     )
 
-    for label in ("Tickers", "OK", "Failed", "Divergences", "Buy signals", "Sell signals"):
+    for label in ("Tickers", "OK", "Failed", "Divergences (ref)", "MACD buy (ref)", "MACD sell (ref)"):
         assert label in html
     assert "2026-08-05 09:30" in html
 
 
-def test_summary_highlights_nonzero_signals() -> None:
-    """Signals are zero most days; a real one has to stand out."""
-    with_signal = render_summary_html({"buy_triggered": 2}, "")
-    without = render_summary_html({"buy_triggered": 0}, "")
-
-    assert _POS in with_signal
-    assert _POS not in without
+def test_summary_keeps_macd_counts_grey() -> None:
+    """MACD signals are reference only: a green or red count reads as a call to act."""
+    html = render_summary_html({"with_divergence": 3, "buy_triggered": 2, "sell_triggered": 1}, "")
+    assert _POS not in html
+    assert _NEG not in html
 
 
 def test_summary_empty_returns_blank() -> None:
@@ -157,11 +159,14 @@ def test_divergence_list_renders_entries() -> None:
     )
     assert "AAPL" in html
     assert "bullish divergence" in html
-    assert "(1)" in html
+    assert "(1, reference only)" in html
+    assert html_lib.escape(MACD_EVIDENCE) in html
 
 
 def test_divergence_list_states_when_empty() -> None:
-    assert "No divergences found" in render_divergence_list_html([])
+    html = render_divergence_list_html([])
+    assert "No divergences found" in html
+    assert "reference only" in html
 
 
 # ── Ticker rows ──────────────────────────────────────────────────────────────
@@ -188,6 +193,14 @@ def test_ticker_row_shows_key_fields() -> None:
     assert "AAPL" in html
     assert "Apple Inc." in html
     assert "R2 18" in html
+
+
+def test_ticker_row_keeps_macd_signal_off_the_bold_line() -> None:
+    """The MACD signal and the weekly confluence that qualifies it are reference only."""
+    html = render_ticker_row_html(_row(market_corr=None, confluence="confirmed"))
+    muted_detail = html.split(f"color:{_MUTED};font-size:12px", 1)[1]
+    assert "MACD (reference only): buy (ma_cross), weekly confirms" in muted_detail
+    assert "Signal " not in html
 
 
 def test_ticker_row_has_no_score_or_buy_label() -> None:
@@ -241,7 +254,7 @@ def test_render_email_html_includes_every_panel() -> None:
     assert "US Stock MACD Analyzer" in html
     assert "Market Trend" in html
     assert "Tickers With Divergences" in html
-    assert "Six Skills" in html
+    assert "Per-Ticker Detail" in html
     assert "macd-report-run-1.pdf" in html
     assert "plain text tail" in html
 

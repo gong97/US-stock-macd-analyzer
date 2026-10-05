@@ -30,6 +30,13 @@ _MUTED = "#5f6368"   # secondary fields (grey)
 _TEXT = "#202124"    # primary text
 _RULE = "#e8eaed"    # hairline separators
 
+# Why every MACD divergence signal in the report is labelled reference only.
+MACD_EVIDENCE = (
+    "MACD divergence signals are reference only, not a decision input: tested "
+    "on A-shares, recomputed day by day, they showed no edge (2026-09); they "
+    "have not been tested separately on US stocks."
+)
+
 # Matches the first percentage in a free-form string. Used only to pick a
 # colour, so a leading-value match is sufficient even for ranges.
 _LEADING_PERCENT_RE = re.compile(r"[+\-−–—]?\s*\d+(?:\.\d+)?\s*%")
@@ -91,27 +98,15 @@ def render_summary_html(summary: dict, generated_on: str) -> str:
     if not summary:
         return ""
 
-    # Signal counts stay grey at zero and turn colour when non-zero: they are
-    # zero most days, so the colour change is what makes a real one register.
+    # The MACD counts stay grey even when non-zero: they are reference only
+    # (MACD_EVIDENCE), and a green or red number reads as a call to act.
     cells = [
         ("Tickers", summary.get("total", 0), _HL),
         ("OK", summary.get("ok", 0), _MUTED),
         ("Failed", summary.get("failed", 0), _NEG if summary.get("failed") else _MUTED),
-        (
-            "Divergences",
-            summary.get("with_divergence", 0),
-            _HL if summary.get("with_divergence") else _MUTED,
-        ),
-        (
-            "Buy signals",
-            summary.get("buy_triggered", 0),
-            _POS if summary.get("buy_triggered") else _MUTED,
-        ),
-        (
-            "Sell signals",
-            summary.get("sell_triggered", 0),
-            _NEG if summary.get("sell_triggered") else _MUTED,
-        ),
+        ("Divergences (ref)", summary.get("with_divergence", 0), _MUTED),
+        ("MACD buy (ref)", summary.get("buy_triggered", 0), _MUTED),
+        ("MACD sell (ref)", summary.get("sell_triggered", 0), _MUTED),
     ]
 
     blocks = "".join(
@@ -257,12 +252,17 @@ def render_market_trend_html(trend: dict | None) -> str:
 
 
 def render_divergence_list_html(items: list[dict]) -> str:
-    """Tickers with divergences. Usually a short list, so it earns its own panel."""
+    """Tickers with divergences, labelled reference only (see MACD_EVIDENCE)."""
+    footer = (
+        f'<div style="color:{_MUTED};font-size:11.5px;line-height:1.6;margin-top:6px;">'
+        f"{html.escape(MACD_EVIDENCE)}</div>"
+    )
     if not items:
         return (
-            _section_title("Tickers With Divergences")
+            _section_title("Tickers With Divergences (reference only)")
             + f'<div style="color:{_MUTED};font-size:13px;">'
             f"No divergences found today.</div>"
+            + footer
         )
 
     rows = "".join(
@@ -277,7 +277,11 @@ def render_divergence_list_html(items: list[dict]) -> str:
         for item in items
     )
 
-    return _section_title(f"Tickers With Divergences ({len(items)})") + rows
+    return (
+        _section_title(f"Tickers With Divergences ({len(items)}, reference only)")
+        + rows
+        + footer
+    )
 
 
 def render_insider_buys_html(insider: dict | None) -> str:
@@ -340,23 +344,15 @@ def render_ticker_row_html(row: dict) -> str:
         f"</div>"
     )
 
-    # These decide whether the name is worth a look today.
-    key_parts = [_kv("Signal ", row.get("signal", "-"), _HL)]
+    # These decide whether the name is worth a look today. The MACD signal is
+    # not among them: it is reference only (MACD_EVIDENCE) and sits below.
+    key_parts = []
 
     # The one six-skill verdict that tested effective (skill 4), plus skill 3
     # as an unvalidated guard. The composite score and its buy labels are
     # gone: no measurable edge on US large caps (scripts/skill_eval.py).
     if row.get("danger"):
         key_parts.append(_kv("", row["danger"], _NEG))
-
-    # Confluence sits among the key fields because it changes what the signal
-    # means: the same daily divergence is a continuation or a counter-trend
-    # bounce depending on the weekly trend behind it.
-    confluence = row.get("confluence")
-    if confluence == "confirmed":
-        key_parts.append(_kv("Weekly ", "confirms", _POS))
-    elif confluence == "conflicting":
-        key_parts.append(_kv("Weekly ", "conflicts", _NEG))
 
     if row.get("market_corr"):
         key_parts.append(
@@ -366,6 +362,8 @@ def render_ticker_row_html(row: dict) -> str:
     key_line = (
         f'<div style="margin-bottom:5px;line-height:1.9;">'
         f'{"".join(key_parts)}</div>'
+        if key_parts
+        else ""
     )
 
     # Patterns get their own line: a broken-out pattern is an event, and
@@ -382,14 +380,23 @@ def render_ticker_row_html(row: dict) -> str:
     # rank is shown as a rank; its confirm/doubt verdicts were defined against
     # the retired composite score, so they are not shown.
     rest = []
+    # The weekly confluence only qualifies the MACD signal (a continuation or a
+    # counter-trend bounce), so it goes wherever the signal goes.
+    macd = f'MACD (reference only): {row.get("signal", "-")}'
+    if row.get("summary") and row["summary"] != "-":
+        macd += f' ({row["summary"]})'
+    confluence = row.get("confluence")
+    if confluence == "confirmed":
+        macd += ", weekly confirms"
+    elif confluence == "conflicting":
+        macd += ", weekly conflicts"
+    rest.append(macd)
     if row.get("ml_rank_label") and row.get("ml_rank_label") != "n/a":
         rest.append(f'ML rank: {row["ml_rank_label"]} ({row.get("ml_rank", "")})')
     if row.get("weekly_phrase"):
         rest.append(f'Weekly: {row["weekly_phrase"]}')
     if row.get("relative_volume") is not None:
         rest.append(f'RelVol: {row["relative_volume"]}')
-    if row.get("summary"):
-        rest.append(f'Detail: {row["summary"]}')
     if row.get("skills_active"):
         rest.append(f'Skills: {row["skills_active"]}')
     if row.get("earnings_warning"):
@@ -430,10 +437,11 @@ def render_email_html(
     if rows_html:
         rows_html = (
             f'<h3 style="font-size:15px;color:{_TEXT};margin:18px 0 4px;">'
-            f"Six Skills &amp; MACD Entry Signals</h3>"
+            f"Per-Ticker Detail</h3>"
             f'<div style="color:{_MUTED};font-size:12px;margin-bottom:8px;">'
             f"In watchlist order. Bold fields are the decision drivers; "
-            f"the rest is on each ticker's second line.</div>"
+            f"the rest, including the reference-only MACD signal, is on each "
+            f"ticker's second line.</div>"
             f"{rows_html}"
         )
 

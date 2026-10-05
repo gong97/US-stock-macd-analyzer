@@ -60,7 +60,7 @@ def test_send_email_report_sends_message_and_attaches_chart(tmp_path: Path) -> N
     # Subject leads with the day's signal count so it is readable from a phone
     # notification without opening the message.
     assert sent_message["Subject"].startswith("US MACD Report ")
-    assert "no signals" in sent_message["Subject"]
+    assert "no MACD signals" in sent_message["Subject"]
     assert sent_message["From"] == "sender@example.com"
     assert sent_message["To"] == "recipient1@example.com, recipient2@example.com"
     assert sent_message.get_body(preferencelist=("html",)) is not None
@@ -183,8 +183,8 @@ def test_send_email_report_ignores_prereq_failed_buy_signals(tmp_path: Path) -> 
     # A prereq_failed buy signal must not be presented as a signal: the ticker
     # still appears, but with no trigger and a zero buy count.
     assert "prereq_failed" not in html
-    assert "Buy signals" in html
-    assert "signal: -" in html
+    assert "MACD buy (ref)" in html
+    assert "MACD (ref): -" in html
 
 
 

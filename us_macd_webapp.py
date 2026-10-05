@@ -54,7 +54,7 @@ except ImportError:  # pragma: no cover
     from backports.zoneinfo import ZoneInfo
 
 from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_analysis
-from us_email_render import render_email_html
+from us_email_render import MACD_EVIDENCE, render_email_html
 from us_insider import format_insider_lines, recent_insider_buys
 from us_market_correlation import (
     BENCHMARK_TICKER,
@@ -656,8 +656,8 @@ def build_email_body_lines(
         f"Run ID: {run_id}",
         f"Tickers: {summary['total']} | OK: {summary['ok']} | Failed: {summary['failed']}",
         f"Divergences: {summary['with_divergence']}"
-        f" | Buy signals: {summary['buy_triggered']}"
-        f" | Sell signals: {summary['sell_triggered']}",
+        f" | MACD buy: {summary['buy_triggered']}"
+        f" | MACD sell: {summary['sell_triggered']} (MACD: reference only)",
     ]
     if ml_notice:
         lines.append(ml_notice)
@@ -668,12 +668,13 @@ def build_email_body_lines(
 
     divergence_items = build_divergence_items(results)
     if divergence_items:
-        lines.append("=== Tickers With Divergences ===")
+        lines.append("=== Tickers With Divergences (reference only) ===")
         for item in divergence_items:
             lines.append(
                 f"  {item['ticker']} {item['name']}: "
                 f"{', '.join(item['divergences'])}"
             )
+        lines.append(f"  {MACD_EVIDENCE}")
         lines.append("")
 
     # Market-wide, so it sits with the other head panels rather than per ticker.
@@ -694,7 +695,7 @@ def build_email_body_lines(
     for row in build_ticker_rows(results):
         detail = (
             f"  {row['ticker']} {row['name']}"
-            f" | signal: {row['signal']}"
+            f" | MACD (ref): {row['signal']}"
         )
         if row.get("danger"):
             detail += f" | {row['danger']}"
@@ -800,8 +801,13 @@ def send_email_report(
     msg = EmailMessage()
     # Put the day's headline counts in the subject: on a phone the subject is
     # often all that gets read, and most days the answer is "nothing fired".
+    # Since the subject may be all that is read, it carries the caveat too.
     signal_total = summary["buy_triggered"] + summary["sell_triggered"]
-    headline = f"{signal_total} signal(s)" if signal_total else "no signals"
+    headline = (
+        f"{signal_total} MACD signal(s), reference only"
+        if signal_total
+        else "no MACD signals"
+    )
     msg["Subject"] = (
         f"US MACD Report {datetime.now().strftime('%Y-%m-%d')} - {headline}"
     )
