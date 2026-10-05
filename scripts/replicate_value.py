@@ -88,6 +88,17 @@ Decided in advance
 ------------------
 - Recorded with the A-share comparison. No change to this repo's report without the user.
 
+Results (2026-10-05; 128 months, pool 800, about 61 names excluded for overheating a month)
+-----------------------------------------------------------------------------------------
+**Not passed, as in A-shares** -- and weaker: the composite has no ranking power in the US at all.
+                      monthly excess  NW t   positive  halves           annual gross / net  | A-share
+    P (the test)          +0.00%      +0.03    47%     -0.18% / +0.20%   -0.14% / -0.33%    | +0.13%, t +0.53
+Listed only: absolute annual P +12.62% / pool +13.13%; turnover 16% a month; excess maximum drawdown -23.5%;
+Rank IC within the pool +0.0046 (48% of months positive; A-share +0.0378). Yearly excess 2016 +7.6%, 2017
+-3.7%, 2018 -4.4%, 2019 -5.6%, 2020 -8.9%, 2021 +11.6%, 2022 +10.3%, 2023 -5.1%, 2024 -3.0%, 2025 +2.1%:
+the value/growth swing, nothing in between. Variants: no exclusion +0.03% (t +0.21), cheapest fifth +0.04%
+(+0.20), drop the dearest 40% -0.03% (-0.28), today's S&P 500 members -0.06% (-0.41).
+
 Usage (run as a file: qlib may start worker processes)
 ------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\replicate_value.py --fetch-raw   # Yahoo split-adjusted closes + splits

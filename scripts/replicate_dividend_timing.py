@@ -72,6 +72,20 @@ Decided in advance
 - Recorded with the A-share comparison. No change to this repo's report without the user.
 - Changing the window, the holding period or the group after the results is a new hypothesis.
 
+Results (2026-10-05; 279 signal months, 26.8 stocks a month; 200 draws)
+-----------------------------------------------------------------------
+**Not passed, as in A-shares** -- and the sign is wrong: slope -0.0253, NW t -0.62 (threshold +1.71, null
+median +0.30); halves -0.0541 (t -0.98) / +0.0013 (t +0.03); top third of months +4.57% over the next 120
+sessions, bottom third +5.84%. A-share: slope +0.073, t +1.10.
+Listed only:
+    rule (cash below 0.2)  +9.48% a year, vol 11.3%, Sharpe +0.59, max drawdown -33.4%
+    holding all            +11.52% a year, vol 14.2%, Sharpe +0.62, max drawdown -33.4%
+    (A-share: the rule cut the group's drawdown from -44.6% to -32.1%; here it cuts nothing and costs 2
+    points a year)
+    NEE alone: slope +0.0254 (t +0.62); rule +12.81% vs holding +13.82%, drawdown -33.3% vs -37.5%
+    60 / 250 sessions: slopes -0.0097 (t -0.41) / -0.0395 (t -0.58); raw spread +0.0073 (t +0.93);
+    the A-share window (2013-01 on) -0.0069 (t -0.15)
+
 Usage
 -----
     .\.venv\Scripts\python.exe scripts\replicate_dividend_timing.py --fetch   # Yahoo + FRED into cache/
