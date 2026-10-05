@@ -19,6 +19,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Full history: tests/test_ledger.py checks that every commit the
+          # research ledger cites exists, which a shallow clone cannot see.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
