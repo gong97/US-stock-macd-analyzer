@@ -84,6 +84,34 @@ Decided in advance
 - Each verdict is recorded with the A-share comparison. No change to this repo's report without the user.
 - Changing the SUE definition, the groups or the horizon after the results is a new hypothesis.
 
+Results (2026-10-05; 82,523 announcements in 2,421 stocks, 2015Q2 ~ 2026Q3 = 46 quarters; 200 draws)
+---------------------------------------------------------------------------------------------------
+Registered verdict: **neither effective** -- the threshold is dir t >= +7.63 (null median +1.93).
+                  events  mean     t      same-dir  halves             verdict        | A-share
+    H1 beat       16,750  +0.0206  +3.47   72%      +0.0256 / +0.0145  not effective  | dir t -0.92
+    H2 miss       16,585  -0.0157  -2.38   70%      -0.0132 / -0.0188  not effective  | dir t -0.27
+Listed only:
+    10 / 60 days      beat +0.0161 (t +2.51) / +0.0209 (+3.53); miss -0.0151 (-2.34) / -0.0195 (-2.56)
+    10-K / 10-Q       beat +0.0330 (+3.21) / +0.0166 (+2.66); miss -0.0039 (-0.36) / -0.0111 (-1.59)
+    S&P 500 / rest    beat +0.0405 (+4.15) / +0.0145 (+2.51); miss +0.0035 (+0.41) / -0.0183 (-2.48)
+    original filing   beat +0.0194 (+3.17); miss -0.0147 (-2.24)
+    window close[T-1] -> open[T+1], percentile by SUE quintile 1 ~ 5: -0.0745 / -0.0278 / +0.0272 / +0.0726
+                      / +0.1027 (beat +0.0990, miss -0.0710): the surprise is real and mostly priced at once,
+                      as in A-shares
+Today's S&P 500 is picked by past success, which flatters its beat drift; read the large-cap split with care.
+
+Found after the run -- the registered null is the wrong design for recurring events. A common shift lands
+each firm's events on its *other* quarters, whose 20-day windows often contain an announcement day (the jump
+the real events skip by entering at T+1) and the drift of firms that beat again and again. Diagnostics, not
+part of the verdict:
+    labels shuffled among the same calendar quarter's announcers (timing fixed): family threshold +1.61
+        (all announcements together: dir t -0.10, no general post-announcement premium)
+    labels shuffled among the same firm's own announcements (firm and timing fixed): per-item null medians
+        beat +0.93, miss +0.69; family threshold +2.45; beat +3.47 beyond all 200 draws, miss +2.38 beyond 199
+Reading: US beats are followed by drift beyond which firms they are (likely real, as the literature says);
+misses are borderline. Unlike A-shares, where the beat direction was negative. Establishing it needs a new
+registration with the within-firm label null on data not used here.
+
 Usage (run as a file: qlib may start worker processes)
 ------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\replicate_pead.py --smoke   # event counts only, no SUE or return values
