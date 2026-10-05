@@ -91,6 +91,38 @@ Decided in advance
   beyond the prior move.
 - Changing horizon, cooldown, sample or universe after seeing results is a new hypothesis.
 
+Results (2026-10-04; 300 stocks incl. 52 S&P 500 members, 2016Q1 ~ 2026Q3 = 43 quarters; 200 draws)
+----------------------------------------------------------------------------------------------------
+Part A (threshold dir t >= +7.15, null median +2.71) -- **none effective, none reverse-effective, as in
+A-shares**; 24 not effective, 5 too few to judge (both head-and-shoulders, descending triangle, bearish
+rectangle, triple top). The top three are below even the null median:
+    MORNING_STAR +2.49 (29/42 quarters)   FALLING_WEDGE +2.28 (25/37)   BEAR_FLAG +2.22 (27/42)
+Continuation gap -0.0212, dir t -1.64, 29/43 quarters underperforming: the A-share sign (-0.0910, t -6.67,
+reverse-effective) at a quarter of the size, and not significant.
+
+Part B (threshold |t| >= 6.46, null median 1.67) -- **none has information beyond the prior move**:
+                       events  p20 rank   raw               residual          | A-share raw / residual
+    H1 bullish          15359    0.72     -0.0055 t -1.35   -0.0031 t -0.92   | -0.0229 t -4.64 / -0.0093 t -2.21
+    H2 continuation gap  2577    0.92     -0.0212 t -1.64   -0.0069 t -0.64   | -0.0910 t -6.67 / -0.0228 t -1.95
+    H3 bearish          15902    0.23     -0.0022 t -0.51   -0.0007 t -0.18   | -0.0071 t -1.96 / +0.0004 t +0.13
+Listed only, S&P 500 members: raw H1 +0.0088 (t +0.98), H2 +0.0144 (+0.70), H3 +0.0168 (+2.23) -- no
+underperformance after bullish patterns among large caps (survivors flatter H3).
+
+Reading: as in A-shares, the detectors carry no direction. The A-share "bullish patterns underperform" is
+mostly A-share short-term reversal: US bullish events follow larger prior gains (median 20-day rank 0.72 vs
+0.51 in A-shares) yet underperform a quarter as much, in line with US reversal at about a third of the
+A-share size on broad and none among large caps (replicate_cross_section.py).
+
+Found after the run -- the permutation leaks. Every stock is shifted by the same k; with k in about
+[-130, -30] the shifted events land inside the stretch that formed the pattern (lookback 120), so their next
+10 days are the move that later produced it. The eight largest part-A draws all had k between -57 and -34
+(max dir t +20.0, falling channel; part B H3 residual t -16.0), and about five draws decide a 97.5%
+quantile of 200. With leak-free shifts (|k| in [130, 600], diagnostic only) the thresholds would be +4.27
+and 3.47. The observed values (+2.49, 0.92) are below the null medians either way: no verdict changes. The
+A-share pattern scripts share the design; the A-share control's leak-free threshold is 3.06 (registered
+3.86, observed 2.21), so its verdict does not change either. Future common-shift nulls need
+|k| > lookback + horizon.
+
 Usage (run as a file: multiprocessing)
 --------------------------------------
     .\.venv\Scripts\python.exe scripts\replicate_patterns.py --smoke   # 3 stocks: time and event counts only
