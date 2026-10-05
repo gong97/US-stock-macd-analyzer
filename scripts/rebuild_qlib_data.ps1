@@ -227,6 +227,27 @@ foreach ($build in $builds) {
     if ($script:LastBuildExit -ne 0 -and $exitCode -eq 0) { $exitCode = $script:LastBuildExit }
 }
 
+# Forward price archive (us_forward_archive.py). The forward reviews in the
+# research ledger read prices from it, not from the store rebuilt above, which
+# drops names that delist or leave the top 3000. It downloads its frozen lists
+# by name, so it runs even when a build failed; a failure of its own fails the
+# task, so the next start retries it.
+Write-Log "[archive] updating"
+$archiveStarted = Get-Date
+$previousEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$archivePath = Join-Path $RepoRoot "us_forward_archive.py"
+cmd /c "`"$Python`" `"$archivePath`" >> `"$LogFile`" 2>&1" | Out-Null
+$archiveExit = $LASTEXITCODE
+$ErrorActionPreference = $previousEap
+$archiveSeconds = [math]::Round(((Get-Date) - $archiveStarted).TotalSeconds)
+if ($archiveExit -ne 0) {
+    Write-Log "[archive] FAILED (exit $archiveExit) after ${archiveSeconds}s" "ERROR"
+    if ($exitCode -eq 0) { $exitCode = $archiveExit }
+} else {
+    Write-Log "[archive] OK in ${archiveSeconds}s"
+}
+
 $elapsed = ((Get-Date) - $started).TotalSeconds
 
 if ($exitCode -ne 0) {

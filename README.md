@@ -270,6 +270,16 @@ Saturday captures Friday's session. A missed run is caught up whenever the
 machine is next on (`StartWhenAvailable`), and a run with no new session is a
 one-second no-op thanks to the `last_bar.txt` marker.
 
+**The same task keeps the forward price archive** (`us_forward_archive.py`,
+`~/.qlib/forward_archive/prices.parquet`, about 8 minutes). The forward
+reviews in the research ledger score events after 2026-10-05 against frozen
+lists (`docs/forward_universe_*_20261005.txt`), and the rebuilt store cannot
+serve them: it drops names that delist or leave the top 3000. The archive
+downloads the frozen lists by name, keeps dates Yahoo no longer returns, and
+rescales older rows onto each new adjustment basis. One table, no dated
+copies. Do not delete it: what it holds for delisted names cannot be
+downloaded again.
+
 Full rebuild each run, not an incremental append. At ~2 minutes the saving is
 not worth the failure mode: yfinance applies split adjustments retroactively,
 so a split rewrites all prior prices and an append-only store would end up
