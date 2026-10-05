@@ -60,6 +60,11 @@ class DivergenceResult:
     macd_val_1: float
     macd_val_2: float
     source: Literal["dif", "histogram"] = "dif"
+    # First bar on which both later extrema are known: a local extremum needs
+    # ``window`` bars after it, so this is max(price_idx_2, macd_idx_2) +
+    # window. Triggers must not be dated before it. None only for results
+    # built by hand; see _confirmation_idx.
+    confirm_idx: int | None = None
 
 
 @dataclass
@@ -461,6 +466,14 @@ def _nearest_extremum(
     return min(candidates, key=lambda e: abs(e - target_idx))
 
 
+def _confirmation_idx(div: DivergenceResult) -> int:
+    """Bar from which *div* could have been seen, given data up to that bar."""
+    if div.confirm_idx is not None:
+        return div.confirm_idx
+    # Hand-built result: assume detect_divergences' default extremum window.
+    return max(div.price_idx_2, div.macd_idx_2) + 3
+
+
 def detect_divergences(
     df: pd.DataFrame,
     lookback: int = 60,
@@ -565,6 +578,7 @@ def detect_divergences(
             macd_val_1=float(macd_val_1),
             macd_val_2=float(macd_val_2),
             source=source_label,
+            confirm_idx=to_abs(max(i2, j2) + window),
         )
         break  # most recent qualifying pair found
 
@@ -607,6 +621,7 @@ def detect_divergences(
             macd_val_1=float(macd_val_1),
             macd_val_2=float(macd_val_2),
             source=source_label,
+            confirm_idx=to_abs(max(i2, j2) + window),
         )
         break  # most recent qualifying pair found
 
@@ -620,7 +635,10 @@ def detect_buy_signal(
     """Evaluate bullish-divergence prerequisites and scan for a buy trigger.
 
     The trigger scan uses a fixed 60-bar forward window from the second price
-    trough, matching the analyzer's default divergence lookback.
+    trough, matching the analyzer's default divergence lookback, but no
+    trigger is dated before the divergence is confirmed: the trough is only
+    known ``window`` bars later, and a trigger before that could not have
+    been acted on.
     """
     ticker = str(df.attrs.get("ticker", ""))
 
@@ -684,7 +702,9 @@ def detect_buy_signal(
     rsi_ok = pd.notna(rsi1) and pd.notna(rsi2) and rsi2 >= rsi1
 
     volume2 = df["volume"].iloc[trough2]
-    avg_volume_30 = df["volume"].iloc[max(0, len(df) - 30):].mean()
+    # The 30 bars up to the trough, not the last 30 of the frame: the latter
+    # moves with every new bar, so the verdict on an old trough kept changing.
+    avg_volume_30 = df["volume"].iloc[max(0, trough2 - 29):trough2 + 1].mean()
     volume_ok = (
         pd.notna(volume2)
         and pd.notna(avg_volume_30)
@@ -695,8 +715,9 @@ def detect_buy_signal(
     if not (price_proximity_ok and rsi_ok and volume_ok):
         return build_signal(False, "prereq_failed")
 
+    confirm = _confirmation_idx(bullish)
     scan_end = min(trough2 + 60, len(df))
-    for idx in range(trough2, scan_end):
+    for idx in range(confirm, scan_end):
         if "sma5" not in df.columns or "sma10" not in df.columns:
             break
 
@@ -712,6 +733,8 @@ def detect_buy_signal(
         ):
             return build_signal(True, "ma_cross", idx)
 
+    # The first bullish candle may precede confirmation (its high is known
+    # when it closes); only the break above that high has to come after.
     first_bullish_idx: int | None = None
     for idx in range(trough2 + 1, scan_end):
         close = df["close"].iloc[idx]
@@ -723,7 +746,7 @@ def detect_buy_signal(
     if first_bullish_idx is not None:
         first_bullish_high = df["high"].iloc[first_bullish_idx]
         if pd.notna(first_bullish_high):
-            for idx in range(first_bullish_idx + 1, scan_end):
+            for idx in range(max(first_bullish_idx + 1, confirm), scan_end):
                 close = df["close"].iloc[idx]
                 if pd.notna(close) and close > first_bullish_high:
                     return build_signal(True, "candle_break", idx)
@@ -776,11 +799,19 @@ def detect_sell_signal(
     # RSI must be overbought at peak (≥65) AND show a meaningful decline:
     # at least 2 of the next 5 bars must be below the peak RSI, not just any one.
     decline_window = df["rsi"].iloc[peak_idx + 1:min(peak_idx + 6, len(df))]
-    rsi_declining_count = int((decline_window < peak_rsi).sum()) if pd.notna(peak_rsi) else 0
-    rsi_declines = rsi_declining_count >= 2
-    rsi_ok = pd.notna(peak_rsi) and peak_rsi >= 65 and rsi_declines
+    declines = [
+        peak_idx + 1 + k
+        for k, value in enumerate(decline_window)
+        if pd.notna(peak_rsi) and value < peak_rsi
+    ]
+    rsi_ok = pd.notna(peak_rsi) and peak_rsi >= 65 and len(declines) >= 2
     if not rsi_ok:
         return [build_signal(False, "prereq_failed")]
+
+    # Nothing fires before the peak is confirmed, nor before the bar on which
+    # the second RSI decline closes -- until then the prerequisite is unknown.
+    rsi_known_idx = declines[1]
+    scan_start = max(_confirmation_idx(bearish), rsi_known_idx)
 
     signals: list[SellSignal] = []
     fired: set[str] = set()
@@ -797,7 +828,7 @@ def detect_sell_signal(
             fired.add(trigger_type)
             signals.append(build_signal(True, trigger_type, idx))
 
-    for idx in range(max(peak_idx + 1, 1), scan_end):
+    for idx in range(scan_start, scan_end):
         close = df["close"].iloc[idx]
         prev_close = df["close"].iloc[idx - 1]
 
@@ -880,7 +911,7 @@ def detect_sell_signal(
     peak_high = df["high"].iloc[peak_idx]
     peak_volume = df["volume"].iloc[peak_idx]
     if pd.notna(peak_high) and pd.notna(peak_volume) and peak_volume > 0:
-        for idx in range(peak_idx + 1, scan_end):
+        for idx in range(scan_start, scan_end):
             high = df["high"].iloc[idx]
             avg_volume_since_peak = df["volume"].iloc[peak_idx + 1:idx + 1].mean()
             if (

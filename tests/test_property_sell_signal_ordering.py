@@ -74,28 +74,32 @@ def _bearish_divergence() -> DivergenceResult:
 
 
 def _activate_trigger(df: pd.DataFrame, trigger_type: str) -> None:
-    """Mutate df to activate one sell trigger at a fixed post-peak bar."""
+    """Mutate df to activate one sell trigger at a fixed post-peak bar.
+
+    Bars start at 34: the peak at 30 is confirmed at 33 (three bars after),
+    and detect_sell_signal fires nothing before confirmation.
+    """
     if trigger_type == "macd_dead_cross":
-        idx = 31
+        idx = 34
         df.loc[df.index[idx - 1], ["macd", "signal_line"]] = [0.5, 0.0]
         df.loc[df.index[idx], ["macd", "signal_line"]] = [-0.1, 0.0]
     elif trigger_type == "break_sma5":
-        idx = 32
+        idx = 35
         df.loc[df.index[idx - 1], ["close", "sma5"]] = [101.0, 99.0]
         df.loc[df.index[idx], ["close", "sma5"]] = [98.0, 99.0]
     elif trigger_type == "break_sma10":
-        idx = 33
+        idx = 36
         df.loc[df.index[idx - 1], ["close", "sma10"]] = [101.0, 97.0]
         df.loc[df.index[idx], ["close", "sma10"]] = [96.0, 97.0]
     elif trigger_type == "upper_shadow":
-        idx = 34
+        idx = 37
         df.loc[df.index[idx], ["open", "close", "high"]] = [100.0, 101.0, 104.0]
     elif trigger_type == "vol_price_bearish":
-        idx = 35
+        idx = 38
         df.loc[df.index[idx - 1], "close"] = 100.0
         df.loc[df.index[idx], ["close", "volume"]] = [100.5, 2_000.0]
     elif trigger_type == "shrinking_new_high":
-        idx = 36
+        idx = 39
         df.loc[df.index[31:idx + 1], "volume"] = 1_000.0
         df.loc[df.index[idx], "high"] = 111.0
 
