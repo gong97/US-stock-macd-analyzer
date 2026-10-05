@@ -20,6 +20,10 @@ static web frontend.
   weekday: DCF, comparables, 13F ownership, and a data-quality gate
 - **Market correlation** — per-ticker beta, R-squared, and excess return vs SPY,
   plus a basket-level exposure summary
+- **Recent insider buying** — S&P 500 companies whose directors, officers or 10%
+  owners bought in the open market (SEC Form 4) in the last 10 EDGAR days; a weak
+  reference, never scored (tested in `scripts/replicate_insider.py`, forward
+  review due 2027-04). Needs `SEC_USER_AGENT` ("project contact@address")
 - **Signal funnel diagnostics** — counts signals surviving each pipeline stage,
   so an absence of triggers can be attributed to a cause
 - **Signal freshness window** — triggers older than 30 days are omitted, and the
@@ -138,6 +142,7 @@ retention, so a surprising report can be inspected after the fact.
 | `us_macd_weekly.py` | Weekly-timeframe MACD and daily/weekly confluence |
 | `us_market_correlation.py` | Beta / R-squared / excess return vs SPY |
 | `us_signal_funnel.py` | Funnel diagnostics and the freshness window |
+| `us_insider.py` | Recent open-market insider buying at S&P 500 companies (SEC Form 4) |
 | `us_email_render.py` | HTML email rendering |
 | `us_macd_webapp.py` | HTTP server, scheduler, and email report runner |
 | `pattern_recognition/` | 29 chart-pattern detectors with pre-screen and adjudication |

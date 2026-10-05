@@ -37,6 +37,15 @@ jobs:
       - name: Run tests
         run: python -m pytest tests/ -q
 
+      # Parsed Form 4 filings and past EDGAR indexes for the insider-buying
+      # section: kept between runs so a day only fetches what is new.
+      - name: Restore insider filing cache
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/insider_daily
+          key: insider-daily-${{ github.run_id }}
+          restore-keys: insider-daily-
+
       - name: Send daily report
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
@@ -44,8 +53,17 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           REPORT_EMAIL_TO: ${{ secrets.REPORT_EMAIL_TO }}
+          # SEC requires a User-Agent with a contact address; kept as a secret.
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           MPLCONFIGDIR: /tmp/matplotlib
         run: python us_macd_webapp.py --run-report-now
+
+      - name: Save insider filing cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cache/insider_daily
+          key: insider-daily-${{ github.run_id }}
 
       - name: Upload run artifacts
         # Charts and run output are ephemeral on the runner; keep them so a

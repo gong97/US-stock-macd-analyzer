@@ -280,6 +280,56 @@ def render_divergence_list_html(items: list[dict]) -> str:
     return _section_title(f"Tickers With Divergences ({len(items)})") + rows
 
 
+def render_insider_buys_html(insider: dict | None) -> str:
+    """S&P 500 companies with recent open-market insider buys: a weak reference, never scored.
+
+    A failed fetch says so: an empty list would read as "nobody bought".
+    """
+    if not insider:
+        return ""
+    from us_insider import EVIDENCE, MAX_ROWS, format_value
+
+    title = _section_title("Recent Insider Buying (weak reference)")
+    footer = (
+        f'<div style="color:{_MUTED};font-size:11.5px;line-height:1.6;margin-top:6px;">'
+        f"{html.escape(EVIDENCE)}</div>"
+    )
+    status = insider.get("status")
+    items = insider.get("items") or []
+    window = insider.get("window") or ["?", "?"]
+    if status == "no_agent":
+        note = "Not fetched: SEC_USER_AGENT is not set."
+    elif status == "failed":
+        note = (f"Unavailable today ({insider.get('error', 'unknown error')}). "
+                "This is not the same as no buying.")
+    elif not items:
+        note = f"No open-market buys by S&P 500 insiders, Form 4 filed {window[0]} ~ {window[1]}."
+    else:
+        note = None
+    if note:
+        return title + f'<div style="color:{_MUTED};font-size:13px;">{html.escape(note)}</div>' + footer
+
+    rows = "".join(
+        f'<div style="padding:7px 0;border-top:1px solid {_RULE};">'
+        f'<span style="color:{_HL};font-weight:700;font-size:14px;">{html.escape(row["ticker"])}</span>'
+        f'<span style="color:{_TEXT};font-size:14px;">&nbsp;{html.escape(row["name"])}</span>'
+        f'<span style="color:{_POS};font-weight:700;font-size:14px;">&nbsp;&nbsp;{format_value(row["value"])}</span>'
+        f'<div style="color:{_MUTED};font-size:12px;line-height:1.7;">'
+        f'{html.escape(", ".join(row["roles"]))} | {row["filings"]} filing(s), last '
+        f'{row["last_filed"][:4]}-{row["last_filed"][4:6]}-{row["last_filed"][6:]}</div>'
+        f"</div>"
+        for row in items[:MAX_ROWS]
+    )
+    more = len(items) - MAX_ROWS
+    if more > 0:
+        rows += f'<div style="color:{_MUTED};font-size:12px;padding-top:4px;">... and {more} more</div>'
+    head = (
+        f'<div style="color:{_MUTED};font-size:12px;margin-bottom:4px;">'
+        f"Form 4 filed {window[0]} ~ {window[1]} (last 10 EDGAR days), largest first.</div>"
+    )
+    return _section_title(f"Recent Insider Buying ({len(items)}, weak reference)") + head + rows + footer
+
+
 def render_ticker_row_html(row: dict) -> str:
     """Render one ticker as two lines: key fields bold, details demoted below."""
     head = (
@@ -365,6 +415,7 @@ def render_email_html(
     generated_on: str = "",
     attachments: list[str] | None = None,
     ml_notice: str | None = None,
+    insider: dict | None = None,
 ) -> str:
     """Assemble the full HTML email.
 
@@ -400,6 +451,7 @@ def render_email_html(
         + render_ml_notice_html(ml_notice)
         + render_market_trend_html(market_trend)
         + render_divergence_list_html(divergence_items or [])
+        + render_insider_buys_html(insider)
     )
 
     return (

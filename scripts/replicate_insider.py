@@ -114,10 +114,28 @@ prompted the trade) gives +1.49 / +1.91. Every verdict is the same under all thr
 any of them by far; holder sells (+1.70) clear the common-shift thresholds only narrowly, with raw t -1.70,
 because holder-sold stocks do better than average on random dates (null medians -0.33 ~ -0.89).
 
+Forward review (written 2026-10-05, when the daily report gained the section; no forward data exists yet)
+--------------------------------------------------------------------------------------------------------
+On 2026-10-05 the user put "Recent Insider Buying" into the daily report (us_insider.py): S&P 500 companies
+with open-market buys by directors / officers or 10% owners in the last 10 EDGAR days, shown, never scored.
+    Events     what the section shows: Form 4 code P by a director, officer or 10% owner (H1 or H2), issuer in
+               the S&P 500 (qlib's sp500 list at review time), same event day and 20-session cooldown as above
+    Signal days 2026-10-06 ~ --forward-end
+    Statistic  each day, the mean 10-day within-day percentile (broad, minus 0.5) of that day's events;
+               Newey-West t over those days (lag 9, the overlap of 10-day returns)
+    Event days < 40                      -> no verdict; review again a quarter later
+    mean > 0 and NW t >= 1.96            -> keep the section
+    mean <= 0                            -> remove the section
+    otherwise (positive, not significant) -> without --final: extend by a quarter; with --final: keep
+               (the direction holds and the historical test passed)
+Before reviewing, refresh both inputs past --forward-end: the SEC data (scripts/sec_data.py insider, which
+stops at the last published quarter) and the qlib broad prices (10 sessions beyond --forward-end).
+
 Usage (run as a file: qlib may start worker processes)
 ------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\replicate_insider.py --smoke   # event counts only, no returns
     .\.venv\Scripts\python.exe scripts\replicate_insider.py
+    .\.venv\Scripts\python.exe scripts\replicate_insider.py --forward-end 2027-03-31 [--final]
 """
 
 from __future__ import annotations
@@ -151,6 +169,8 @@ SEED = 20261005
 FAMILIES = {"selling": ("S", -1), "buying": ("P", +1)}
 ASHARE = {"S_H1": "t -0.44, not effective", "S_H2": "t -3.08, EFFECTIVE",
           "P_H1": "t -0.57, not effective", "P_H2": "t +0.00, not effective"}
+FORWARD_START = pd.Timestamp("2026-10-06")
+FORWARD_LAG, FORWARD_MIN_DAYS = 9, 40
 
 
 def load_prices() -> dict[str, pd.DataFrame]:
@@ -233,9 +253,64 @@ def forward(prices: dict[str, pd.DataFrame], h: int, index: pd.DatetimeIndex) ->
     return pd.DataFrame(cols).reindex(index)
 
 
+def nw_mean_t(x: np.ndarray, lag: int) -> float:
+    """t of the mean with a Newey-West (Bartlett) variance."""
+    x = x[np.isfinite(x)]
+    n = len(x)
+    if n < 2:
+        return float("nan")
+    d = x - x.mean()
+    s = d @ d / n
+    for k in range(1, min(lag, n - 1) + 1):
+        s += 2 * (1 - k / (lag + 1)) * (d[k:] @ d[:-k]) / n
+    return float(x.mean() / np.sqrt(s / n)) if s > 0 else float("nan")
+
+
+def forward_review(end: pd.Timestamp, final: bool, prices: dict[str, pd.DataFrame],
+                   cik_to_sym: dict[int, str]) -> int:
+    """The registered forward review of the daily report's insider-buying section."""
+    from qlib.data import D
+
+    events = load_events(cik_to_sym)
+    if events["fdate"].max() < end:
+        print(f"SEC data ends {events['fdate'].max().date()}, before {end.date()}: run scripts/sec_data.py insider "
+              "once that quarter is published")
+        return 1
+    symbols = sorted(set(cik_to_sym.values()))
+    close_all = pd.DataFrame({s: prices[s]["close"] for s in prices}).sort_index()
+    if (close_all.index > end).sum() < HORIZON + 1:
+        print(f"prices end {close_all.index[-1].date()}: refresh the qlib broad data past {end.date()} + 10 sessions")
+        return 1
+    close = close_all[symbols]
+    flags = event_matrix(events, "P_H1", close)[0] | event_matrix(events, "P_H2", close)[0]
+    sp500 = set(D.list_instruments(D.instruments("sp500"), as_list=True))
+    large = np.array([s in sp500 for s in symbols])
+    keep = (close.index >= FORWARD_START) & (close.index <= end)
+    flags = flags[keep] & large[None, :]
+    ret = forward(prices, HORIZON, close_all.index)
+    pct = (ret.rank(axis=1, pct=True) - 0.5)[symbols].loc[close.index[keep]].to_numpy(float)
+    daily = daily_event_mean(pct, flags)
+    daily = daily[np.isfinite(daily)]
+    n, mean, t = len(daily), float(np.mean(daily)) if len(daily) else float("nan"), nw_mean_t(daily, FORWARD_LAG)
+    print(f"forward {FORWARD_START.date()} ~ {end.date()}: S&P 500 buy events {int(flags.sum())}, event days {n}, "
+          f"mean percentile {mean:+.4f}, NW t {t:+.2f}")
+    if n < FORWARD_MIN_DAYS:
+        verdict = f"no verdict: {n} event days < {FORWARD_MIN_DAYS}; review again a quarter later"
+    elif mean > 0 and t >= 1.96:
+        verdict = "keep the section"
+    elif mean <= 0:
+        verdict = "remove the section"
+    else:
+        verdict = "keep the section (final review)" if final else "extend the review by a quarter"
+    print(verdict)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--forward-end", type=pd.Timestamp, default=None)
+    ap.add_argument("--final", action="store_true")
     args = ap.parse_args()
 
     import qlib
@@ -244,6 +319,8 @@ def main() -> int:
     qlib.init(provider_uri=QLIB_DATA_DIR, region=REG_US, logging_level=logging.ERROR)
     prices = load_prices()
     cik_to_sym = one_ticker_per_cik(prices)
+    if args.forward_end is not None:
+        return forward_review(args.forward_end, args.final, prices, cik_to_sym)
     events = load_events(cik_to_sym)
     symbols = sorted(set(cik_to_sym.values()))
     close_all = pd.DataFrame({s: prices[s]["close"] for s in prices}).sort_index()

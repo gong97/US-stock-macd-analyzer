@@ -287,7 +287,7 @@ miss reads as "new idea" and the closed line gets run again.
 
 | Item | Due | Rule |
 | --- | --- | --- |
-| (none yet) |  |  |
+| Forward review: open-market insider buying at S&P 500 companies (daily report weak reference) | 2027-04-15 | [scripts/replicate_insider.py](../scripts/replicate_insider.py) |
 <!-- ledger:end -->
 
 The US ledger starts 2026-09-28 with conclusions reached before this workflow

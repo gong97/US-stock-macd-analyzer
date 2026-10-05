@@ -55,6 +55,7 @@ except ImportError:  # pragma: no cover
 
 from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_analysis
 from us_email_render import render_email_html
+from us_insider import format_insider_lines, recent_insider_buys
 from us_market_correlation import (
     BENCHMARK_TICKER,
     compute_market_correlation,
@@ -647,6 +648,7 @@ def build_email_body_lines(
     funnel: dict | None = None,
     exposure: dict | None = None,
     ml_notice: str | None = None,
+    insider: dict | None = None,
 ) -> list[str]:
     """Plain-text report body. Mirrors the HTML version's content exactly."""
     lines = [
@@ -673,6 +675,9 @@ def build_email_body_lines(
                 f"{', '.join(item['divergences'])}"
             )
         lines.append("")
+
+    # Market-wide, so it sits with the other head panels rather than per ticker.
+    lines.extend(format_insider_lines(insider))
 
     # Weekly context sits above the per-ticker detail: whether a daily signal
     # agrees with its weekly trend changes how the detail below should be read.
@@ -741,6 +746,7 @@ def _build_email_body(
     market_trend: dict | None = None,
     funnel: dict | None = None,
     ml_notice: str | None = None,
+    insider: dict | None = None,
 ) -> str:
     """Render the HTML email body for *results*."""
     summary = build_report_summary(results)
@@ -754,6 +760,7 @@ def _build_email_body(
         funnel=funnel,
         exposure=exposure,
         ml_notice=ml_notice,
+        insider=insider,
     )
 
     attachments = attachment_names(chart_paths, run_id)
@@ -767,6 +774,7 @@ def _build_email_body(
         generated_on=f"{datetime.now().strftime('%Y-%m-%d %H:%M')} | run {run_id}",
         attachments=attachments,
         ml_notice=ml_notice,
+        insider=insider,
     )
 
 
@@ -778,6 +786,7 @@ def send_email_report(
     market_trend: dict | None = None,
     funnel: dict | None = None,
     ml_notice: str | None = None,
+    insider: dict | None = None,
 ) -> None:
     """Compose and send the HTML email report via SMTP."""
     if not smtp_config.user or not smtp_config.password:
@@ -810,6 +819,7 @@ def send_email_report(
                 funnel=funnel,
                 exposure=summarize_market_correlation(results),
                 ml_notice=ml_notice,
+                insider=insider,
             )
         )
     )
@@ -821,6 +831,7 @@ def send_email_report(
             market_trend=market_trend,
             funnel=funnel,
             ml_notice=ml_notice,
+            insider=insider,
         ),
         subtype="html",
     )
@@ -1100,6 +1111,11 @@ def _run_report_now() -> None:
         logger.warning("run_report_now: market trend analysis failed: %s", exc)
         market_trend = None
 
+    # Open-market insider buys at S&P 500 companies (SEC Form 4): a weak
+    # reference, never scored. recent_insider_buys never raises; a failure
+    # comes back as status "failed" and the section says so.
+    insider = recent_insider_buys()
+
     # Funnel compares pre- and post-filter results, so build it from both.
     fresh_results = filter_fresh_signals(results)
     funnel = build_signal_funnel(results, fresh_results)
@@ -1125,6 +1141,7 @@ def _run_report_now() -> None:
         market_trend=market_trend,
         funnel=funnel,
         ml_notice=ml_notice,
+        insider=insider,
     )
     logger.info("run_report_now: email report sent for run_id=%s", run_id)
 
