@@ -240,6 +240,12 @@ Two things worth knowing before trusting a backtest over this data:
   projected backwards, so companies that left the index are absent and results
   will look better than reality. Point-in-time membership needs a historical
   constituent source.
+- **`broad` is chosen with future data too.** It ranks today's listings by
+  their *last* year of dollar volume and keeps their whole history, so a 2016
+  small cap is in only if it grew into today's top 3000. Results on `broad`,
+  including the ML signal, are upper bounds until the point-in-time re-test
+  (`pit-universe-retest` in the research ledger) has run. See
+  [docs/research-workflow.md](docs/research-workflow.md) section 4.11.
 - **`$vwap` is a proxy.** yfinance provides no VWAP, and Alpha158 references
   it — without a substitute the VWAP0 feature is 100% NaN. The typical price
   `(H+L+C)/3` is written instead.

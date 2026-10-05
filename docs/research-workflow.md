@@ -97,7 +97,7 @@ New tests use these unless the docstring says why not.
 |---|---|
 | Label | `close[t+10] / open[t+1] - 1`: enter at the next open, 10 sessions. Same as `us_qlib_handler.py` |
 | Bad labels | \|return\| > 200% masked (retroactive split adjustments; `MaskExtremeLabel`) |
-| Universes | Train on `broad` (top 3000 by median dollar volume, close >= $5). Score on `broad` and on `sp500` |
+| Universes | Train on `broad` (top 3000 by median dollar volume, close >= $5). Score on `broad` and on `sp500`. Both are chosen with today's data (section 4.11) |
 | Cross-sectional metric | Rank IC per day, grouped by the **named** `datetime` level |
 | Walk-forward | `--first-train-end 2021-12-31 --step-months 6 --embargo-days 30`, 9 windows, 60 trees. Fix `--last-test-end` when comparing runs |
 | t across windows | `mean / (std / sqrt(n))`; windows are embargoed and test segments do not overlap |
@@ -195,6 +195,26 @@ And `D.features` indexes `[instrument, datetime]` while predictions are
 `[datetime, instrument]`: **(A-share)** `groupby(level=0)` once reversed a
 conclusion. Always group by the level's name, and print `nunique()` of the
 groups to check.
+
+**11. The universe was chosen with data from after the test period.** `broad`
+is today's listed stocks, ranked by their *last* 250 days of median dollar
+volume and price, then projected back to 2015. That is two selections, not
+one: survivorship (delisted names are gone) and **future liquidity** (a 2016
+small cap is in only if it grew into today's top 3000, which mostly means it
+went up). `sp500` is the same thing by construction: today's members. Both
+favour names that did well after the date being tested, most for small caps
+and early years, and the walk-forward's last windows overlap the very year
+the ranking was taken from. Pointed out by an outside review 2026-10-05.
+What it puts at risk: `ml-broad-signal` and `broad-vs-sp500-gap` most (the
+signal lives exactly where the selection is strongest, which is also what a
+genuine small-cap inefficiency would look like); `reversal-us-broad` (its
+effect is larger in the earlier half, the pattern this bias predicts).
+Event tests whose threshold comes from a **within-stock** permutation
+(insider, skill4) are partly protected, since each stock is compared with
+its own other dates, which carry the same selection. The point-in-time
+re-test is registered as `pit-universe-retest`. Delisted names cannot be
+added from yfinance, so even a point-in-time universe leaves survivorship:
+**every US result here is an upper bound.**
 
 ### Tools that go with these
 

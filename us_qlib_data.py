@@ -249,6 +249,12 @@ def rank_by_liquidity(
 
     Penny stocks are worth excluding on their own merits regardless: spreads
     of 5-10% mean the modelled return is unreachable in practice.
+
+    Both medians are over the *last* 250 days, and the names kept here keep
+    their whole history. So the universe for 2016 is decided by 2025-26
+    liquidity: a 2016 small cap is in only if it grew into today's top
+    3000, which mostly means it went up. This is selection on the future,
+    on top of survivorship; see docs/research-workflow.md section 4.11.
     """
     scored: list[tuple[float, str]] = []
     too_cheap = 0
@@ -469,7 +475,10 @@ def write_instruments(
     The dates are each symbol's actual data range, not index membership dates.
     The universe is therefore survivorship-biased: today's members projected
     backwards, so a backtest over it flatters itself. Point-in-time membership
-    would need a historical constituent source.
+    would need a historical constituent source. For ``broad`` it is also
+    selected on future liquidity (filter_by_liquidity ranks the last 250
+    days); a liquidity ranking redone as of each date is buildable from the
+    data at hand, delisted names are not.
     """
     instruments_dir = qlib_dir / "instruments"
     instruments_dir.mkdir(parents=True, exist_ok=True)

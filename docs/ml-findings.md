@@ -11,6 +11,14 @@ The Qlib/Alpha158 model produces a real cross-sectional signal on a broad US
 universe and **no usable signal on the S&P 500**. The overlay is therefore off
 by default and must be enabled deliberately via `US_QLIB_PRED_PATH`.
 
+**Caveat added 2026-10-05: "real" is not established yet.** The broad universe
+is today's top 3000 by last-year dollar volume, projected back to 2015, so it
+is selected on future liquidity as well as survival (research-workflow
+section 4.11). That selection is strongest in small caps, which is exactly
+where this signal lives and the S&P 500 lacks it. Treat the numbers below as
+upper bounds until `pit-universe-retest` has run, and do not enable the
+overlay on their strength alone.
+
 | configuration | training universe | scored on | mean Rank IC | t | positive windows | August (1000 trees) |
 |---|---|---|---:|---:|---|---|
 | A | sp500 (497) | sp500 | +0.0181 | +1.77 | 6/9 | +0.0131, t +1.06, 6/9 |
