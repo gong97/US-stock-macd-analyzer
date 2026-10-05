@@ -5,7 +5,7 @@ on:
     # 21:30 UTC. GitHub Actions cron is always UTC and does not follow DST,
     # so this lands at 17:30 ET in summer and 16:30 ET in winter -- after the
     # US close either way, which is what matters for a daily bar report.
-    - cron: '30 21 * * *'
+    - cron: '30 21 * * 1-5'
   workflow_dispatch:
 
 permissions:
