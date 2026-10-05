@@ -1,0 +1,301 @@
+{
+ "symbols": 2978,
+ "days": [
+  "2015-04-01",
+  "2026-06-30"
+ ],
+ "families": {
+  "selling": {
+   "threshold": 0.6158965104012192,
+   "null_median": -0.8934653352324312,
+   "items": {
+    "S_H1": {
+     "events": 8314,
+     "stats": {
+      "mean": -0.008151247228574783,
+      "t": -1.7022783107915147,
+      "directional_t": 1.7022783107915147,
+      "quarters": 45,
+      "share_in_direction": 0.6888888888888889,
+      "first_half_mean": -0.0027018169554955344,
+      "second_half_mean": -0.01496303506992384,
+      "event_days": 2550
+     },
+     "verdict": "effective",
+     "h20": {
+      "mean": -0.005077700805301386,
+      "t": -0.7708353437024631,
+      "directional_t": 0.7708353437024631,
+      "quarters": 45,
+      "share_in_direction": 0.5555555555555556,
+      "first_half_mean": 0.005714589244734714,
+      "second_half_mean": -0.01856806336784651,
+      "event_days": 2550
+     },
+     "sp500": {
+      "mean": 0.027146924731917633,
+      "t": 2.4234658078721973,
+      "directional_t": -2.4234658078721973,
+      "quarters": 45,
+      "share_in_direction": 0.4,
+      "first_half_mean": 0.031123894925060114,
+      "second_half_mean": 0.02217571199048953,
+      "event_days": 859
+     },
+     "rest": {
+      "mean": -0.01301873025298121,
+      "t": -2.8283434970369647,
+      "directional_t": 2.8283434970369647,
+      "quarters": 45,
+      "share_in_direction": 0.7555555555555555,
+      "first_half_mean": -0.007089095990410581,
+      "second_half_mean": -0.02043077308119449,
+      "event_days": 2466
+     },
+     "big_value": {
+      "mean": 0.0031371262817109545,
+      "t": 0.4654617245866882,
+      "directional_t": -0.4654617245866882,
+      "quarters": 45,
+      "share_in_direction": 0.4666666666666667,
+      "first_half_mean": 0.009722118048875177,
+      "second_half_mean": -0.005094113427244323,
+      "event_days": 1982
+     },
+     "small_value": {
+      "mean": -0.013399092580831386,
+      "t": -2.7834327666551593,
+      "directional_t": 2.7834327666551593,
+      "quarters": 45,
+      "share_in_direction": 0.6666666666666666,
+      "first_half_mean": -0.011695106194828378,
+      "second_half_mean": -0.015529075563335142,
+      "event_days": 2097
+     },
+     "median_value": 3719224.185
+    },
+    "S_H2": {
+     "events": 79148,
+     "stats": {
+      "mean": -0.000265732881972267,
+      "t": -0.13449655694728183,
+      "directional_t": 0.13449655694728183,
+      "quarters": 45,
+      "share_in_direction": 0.5111111111111111,
+      "first_half_mean": 0.0013992915566551467,
+      "second_half_mean": -0.0023470134302565346,
+      "event_days": 2798
+     },
+     "verdict": "not effective",
+     "h20": {
+      "mean": -0.0005511576151075476,
+      "t": -0.22152492386517145,
+      "directional_t": 0.22152492386517145,
+      "quarters": 45,
+      "share_in_direction": 0.4444444444444444,
+      "first_half_mean": 0.0030511300417379933,
+      "second_half_mean": -0.005054017186164474,
+      "event_days": 2798
+     },
+     "sp500": {
+      "mean": 0.015769373854993416,
+      "t": 3.7737177578648327,
+      "directional_t": -3.7737177578648327,
+      "quarters": 45,
+      "share_in_direction": 0.26666666666666666,
+      "first_half_mean": 0.017152125902104833,
+      "second_half_mean": 0.01404093379610415,
+      "event_days": 2775
+     },
+     "rest": {
+      "mean": -0.0075730756632506465,
+      "t": -3.3347481920221376,
+      "directional_t": 3.3347481920221376,
+      "quarters": 45,
+      "share_in_direction": 0.7111111111111111,
+      "first_half_mean": -0.00570942173166371,
+      "second_half_mean": -0.009902643077734316,
+      "event_days": 2797
+     },
+     "big_value": {
+      "mean": 0.0030037847815377124,
+      "t": 1.0672437448768908,
+      "directional_t": -1.0672437448768908,
+      "quarters": 45,
+      "share_in_direction": 0.35555555555555557,
+      "first_half_mean": 0.0028628174337627715,
+      "second_half_mean": 0.0031799939662563877,
+      "event_days": 2794
+     },
+     "small_value": {
+      "mean": -0.0034911252696705488,
+      "t": -1.433806978296863,
+      "directional_t": 1.433806978296863,
+      "quarters": 45,
+      "share_in_direction": 0.6222222222222222,
+      "first_half_mean": 1.3974999040332266e-05,
+      "second_half_mean": -0.007872500605559149,
+      "event_days": 2795
+     },
+     "median_value": 421698.86
+    }
+   },
+   "any": {
+    "mean": -0.0009474129736322441,
+    "t": -0.5037672440511684,
+    "directional_t": 0.5037672440511684,
+    "quarters": 45,
+    "share_in_direction": 0.4888888888888889,
+    "first_half_mean": 0.000805939017963874,
+    "second_half_mean": -0.0031391029631273907,
+    "event_days": 2798
+   }
+  },
+  "buying": {
+   "threshold": 0.8714994405735893,
+   "null_median": -0.6468554054242828,
+   "items": {
+    "P_H1": {
+     "events": 3504,
+     "stats": {
+      "mean": 0.02748167344827938,
+      "t": 3.982049276715049,
+      "directional_t": 3.982049276715049,
+      "quarters": 45,
+      "share_in_direction": 0.6444444444444445,
+      "first_half_mean": 0.03929578469008877,
+      "second_half_mean": 0.012714034396017638,
+      "event_days": 1880
+     },
+     "verdict": "effective",
+     "h20": {
+      "mean": 0.01442370333005707,
+      "t": 2.015411848737212,
+      "directional_t": 2.015411848737212,
+      "quarters": 45,
+      "share_in_direction": 0.6222222222222222,
+      "first_half_mean": 0.028476342570546015,
+      "second_half_mean": -0.0031420957205541026,
+      "event_days": 1878
+     },
+     "sp500": {
+      "mean": 0.020907088970454568,
+      "t": 0.884187130232771,
+      "directional_t": 0.884187130232771,
+      "quarters": 30,
+      "share_in_direction": 0.6,
+      "first_half_mean": 0.04983006030640894,
+      "second_half_mean": -0.0044005109485055,
+      "event_days": 244
+     },
+     "rest": {
+      "mean": 0.027308965506778454,
+      "t": 3.7734080028478205,
+      "directional_t": 3.7734080028478205,
+      "quarters": 45,
+      "share_in_direction": 0.6222222222222222,
+      "first_half_mean": 0.03934529154772076,
+      "second_half_mean": 0.012263557955600593,
+      "event_days": 1810
+     },
+     "big_value": {
+      "mean": 0.0336868259587494,
+      "t": 3.7139068630108043,
+      "directional_t": 3.7139068630108043,
+      "quarters": 45,
+      "share_in_direction": 0.6888888888888889,
+      "first_half_mean": 0.0434240892629358,
+      "second_half_mean": 0.021515246828516417,
+      "event_days": 1258
+     },
+     "small_value": {
+      "mean": 0.02225529612120929,
+      "t": 2.6148474585316897,
+      "directional_t": 2.6148474585316897,
+      "quarters": 45,
+      "share_in_direction": 0.6666666666666666,
+      "first_half_mean": 0.029443891577734714,
+      "second_half_mean": 0.013269551800552518,
+      "event_days": 1243
+     },
+     "median_value": 1000014.5
+    },
+    "P_H2": {
+     "events": 22641,
+     "stats": {
+      "mean": 0.011611852500472272,
+      "t": 3.3382507740670473,
+      "directional_t": 3.3382507740670473,
+      "quarters": 45,
+      "share_in_direction": 0.7111111111111111,
+      "first_half_mean": 0.007846545248722882,
+      "second_half_mean": 0.016318486565159007,
+      "event_days": 2757
+     },
+     "verdict": "effective",
+     "h20": {
+      "mean": 0.00936818301145916,
+      "t": 2.940870451361864,
+      "directional_t": 2.940870451361864,
+      "quarters": 45,
+      "share_in_direction": 0.7555555555555555,
+      "first_half_mean": 0.006708763780996979,
+      "second_half_mean": 0.012692457049536887,
+      "event_days": 2757
+     },
+     "sp500": {
+      "mean": 0.013429355676617427,
+      "t": 2.516719728546203,
+      "directional_t": 2.516719728546203,
+      "quarters": 45,
+      "share_in_direction": 0.6666666666666666,
+      "first_half_mean": 0.006048211907138601,
+      "second_half_mean": 0.02265578538846596,
+      "event_days": 1755
+     },
+     "rest": {
+      "mean": 0.010602613799364476,
+      "t": 2.754607302449674,
+      "directional_t": 2.754607302449674,
+      "quarters": 45,
+      "share_in_direction": 0.6888888888888889,
+      "first_half_mean": 0.007847233789905688,
+      "second_half_mean": 0.014046838811187965,
+      "event_days": 2736
+     },
+     "big_value": {
+      "mean": 0.014229397202230341,
+      "t": 2.8690134444508515,
+      "directional_t": 2.8690134444508515,
+      "quarters": 45,
+      "share_in_direction": 0.6666666666666666,
+      "first_half_mean": 0.01129532940916535,
+      "second_half_mean": 0.01789698194356158,
+      "event_days": 2496
+     },
+     "small_value": {
+      "mean": 0.01010717650176888,
+      "t": 2.448453346093697,
+      "directional_t": 2.448453346093697,
+      "quarters": 45,
+      "share_in_direction": 0.7555555555555555,
+      "first_half_mean": 0.005486567450159725,
+      "second_half_mean": 0.015882937816280324,
+      "event_days": 2635
+     },
+     "median_value": 78200.0
+    }
+   },
+   "any": {
+    "mean": 0.01358322051696375,
+    "t": 4.154489491709451,
+    "directional_t": 4.154489491709451,
+    "quarters": 45,
+    "share_in_direction": 0.7333333333333333,
+    "first_half_mean": 0.010217461602187864,
+    "second_half_mean": 0.017790419160433606,
+    "event_days": 2769
+   }
+  }
+ }
+}

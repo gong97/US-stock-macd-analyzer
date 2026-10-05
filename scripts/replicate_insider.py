@@ -84,6 +84,36 @@ Decided in advance
   No change to this repo's daily report without the user (it has no insider section today).
 - Changing the horizon, roles, size cut-offs or adding 10b5-1 filtering after the results is a new hypothesis.
 
+Results (2026-10-05; 2,978 stocks, 2015Q2 ~ 2026Q2 = 45 quarters; 200 draws per family)
+---------------------------------------------------------------------------------------
+**The A-share asymmetry is reversed: in the US the buys carry information and management sells do not.**
+                         events  mean     t      dir t  same-dir  halves             verdict     | A-share
+  selling (threshold +0.62, null median -0.89)
+    S-H1 holder sells     8,314  -0.0082  -1.70  +1.70   69%     -0.0027 / -0.0150  effective   | t -0.44, not
+    S-H2 management sells 79,148 -0.0003  -0.13  +0.13   51%     +0.0014 / -0.0023  not effect. | t -3.08, EFFECTIVE
+  buying (threshold +0.87, null median -0.65)
+    P-H1 holder buys      3,504  +0.0275  +3.98  +3.98   64%     +0.0393 / +0.0127  effective   | t -0.57, not
+    P-H2 management buys 22,641  +0.0116  +3.34  +3.34   71%     +0.0078 / +0.0163  effective   | t +0.00, not
+
+Listed only:
+    20-day          S-H1 -0.0051 (t -0.77)  S-H2 -0.0006 (-0.22)  P-H1 +0.0144 (+2.02)  P-H2 +0.0094 (+2.94)
+    S&P 500 / rest  S-H1 +0.0271 (+2.42) / -0.0130 (-2.83)      S-H2 +0.0158 (+3.77) / -0.0076 (-3.33)
+                    P-H1 +0.0209 (+0.88) / +0.0273 (+3.77)      P-H2 +0.0134 (+2.52) / +0.0106 (+2.75)
+    trade value     S-H1 >= $3.7M +0.0031 / below -0.0134 (t -2.78)   S-H2 >= $422k +0.0030 / below -0.0035
+                    P-H1 >= $1.0M +0.0337 (t +3.71) / below +0.0223   P-H2 >= $78k +0.0142 / below +0.0101
+    any             selling -0.0009 (t -0.50); buying +0.0136 (t +4.15)
+Sells split by size: outside the S&P 500 they are followed by underperformance (management t -3.33, close to
+the A-share t -3.08); inside it, by outperformance. Pooled, management sells say nothing.
+
+Found after the run -- the registered null is the wrong design. The A-share insider scripts shift every
+stock by one common k, which keeps insider waves together (e.g. the March 2020 buying); this script gave each
+stock its own k, which breaks the waves up and narrows the null (per-item sd 0.7 ~ 0.9 against 1.0 ~ 2.5), so
+the registered thresholds (+0.62 / +0.87) are too low. Diagnostics, not part of the verdict: a common shift
+as in A-shares gives +1.49 / +1.79; a common shift with |k| >= 130 (never into the price run that may have
+prompted the trade) gives +1.49 / +1.91. Every verdict is the same under all three nulls. The buys clear
+any of them by far; holder sells (+1.70) clear the common-shift thresholds only narrowly, with raw t -1.70,
+because holder-sold stocks do better than average on random dates (null medians -0.33 ~ -0.89).
+
 Usage (run as a file: qlib may start worker processes)
 ------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\replicate_insider.py --smoke   # event counts only, no returns
