@@ -174,7 +174,9 @@ def load(universe_or_list, fields=("$open", "$close", "$volume")):
 
 def cash_series(index: pd.DatetimeIndex) -> tuple[pd.Series, str]:
     if RATES.is_file():
-        r = pd.read_csv(RATES, parse_dates=["日期"]).set_index("日期")["美国国债收益率10年"].dropna()
+        # The file's akshare column names ("date", "US Treasury 10y yield"), escaped to keep this file ASCII.
+        date_col, y10_col = "\u65e5\u671f", "\u7f8e\u56fd\u56fd\u503a\u6536\u76ca\u738710\u5e74"
+        r = pd.read_csv(RATES, parse_dates=[date_col]).set_index(date_col)[y10_col].dropna()
         s = (r.reindex(index.union(r.index)).ffill().reindex(index) / 100 / 252).fillna(0.0)
         return s, "US 10-year yield (A-share repo rates.csv.gz)"
     return pd.Series(0.0, index=index), "zero (rates file not found)"
