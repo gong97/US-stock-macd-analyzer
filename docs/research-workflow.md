@@ -202,6 +202,17 @@ groups to check.
   +/-[30, 600], 200 draws), keeping event count, clustering and calendar
   distribution while breaking the link to later returns. This measures the
   false-positive rate *of the criteria*, not the signal again.
+  **The minimum shift must exceed the signal's lookback plus the horizon.**
+  When every stock is shifted by the same k, a backward shift that lands
+  inside the stretch that formed the signal (chart patterns, lookback 120:
+  k in about [-130, -30]) puts each shifted event right before the move that
+  produced it, so the null sees the answer and the threshold inflates. Found
+  2026-10-04 in `scripts/replicate_patterns.py`: thresholds 7.15 / 6.46 are
+  4.27 / 3.47 leak-free, and the A-share pattern control's 3.86 is 3.06; no
+  verdict changed. 30 sessions is enough for signals built from the last few
+  days; longer lookbacks need a larger minimum, or a separate k per stock,
+  which dilutes the leak (`skill_eval.py` and `replicate_cross_section.py`
+  already do that).
 - **Positive control**: remove a feature known to matter and check the A/B
   can see it. If it cannot, a negative result means nothing.
 
