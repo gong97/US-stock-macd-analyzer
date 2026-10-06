@@ -216,7 +216,18 @@ def build_facts() -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=["tickers", "insider", "filings", "facts"])
+    ap.add_argument("--universe-file", default=None,
+                    help="instruments file whose tickers to cover (default: today's broad.txt); "
+                         "scripts/pead_backfill.py uses every listing, so its sample is not picked by "
+                         "today's liquidity")
+    ap.add_argument("--out-dir", default=None,
+                    help="write here instead of cache/sec, leaving the caches finished tests read untouched")
     args = ap.parse_args()
+    global SEC_DIR, BROAD_FILE
+    if args.universe_file:
+        BROAD_FILE = Path(args.universe_file)
+    if args.out_dir:
+        SEC_DIR = Path(args.out_dir)
     SEC_DIR.mkdir(parents=True, exist_ok=True)
     if args.what == "tickers":
         m = broad_ciks()
