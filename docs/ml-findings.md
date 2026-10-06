@@ -49,6 +49,32 @@ was also refreshed between the runs, so those deltas mix both changes -- they
 bound the effect of tree count rather than isolate it. `--fixed-trees 1000`
 reproduces the August setting.
 
+
+## Where the edge sits: the bottom of small and mid caps (2026-10-06)
+
+Measured for the pick-list design (`scripts/ml_picklist_design.py`,
+`ml_picklist_design.json`): a model trained on the point-in-time universe to
+2024-12-31, scored 2025-01-30 ~ 2026-08-11, weekly Friday lists. These weeks
+overlap the walk-forward's last windows, so this is description, not a test.
+
+| list (outside the S&P 500 unless stated) | 10-day percentile vs median | t | weeks better |
+|---|---:|---:|---:|
+| top 20 | +0.0007 | +0.07 | 49% |
+| top 50 | +0.0084 | +1.05 | 53% |
+| top decile | +0.0137 | +2.73 | 52% |
+| bottom decile | -0.0417 | -3.26 | 40% |
+| bottom 20 | **-0.1404** | **-8.03** | 21% |
+| S&P 500 names in the market-wide bottom 20%, vs the market | +0.0316 | +2.46 | 69% |
+
+- The ordering's edge is in its **bottom tail**, as in the A-share model.
+  The top 20 is no better than the median and turns over 76% a week, so a
+  "top picks" list is not offered.
+- The bottom tail is a **small/mid-cap** effect. Large caps the model ranks
+  at the bottom of the market do not lag; if anything they lead. A
+  bottom-tail warning on the report's tickers (all S&P 500) would mislead.
+- Delay costs little: Rank IC +0.0292 acted on next open, +0.0247 four
+  sessions later. Weekly predictions are enough.
+
 ## The difference is real, not noise
 
 Paired test of B against C across the nine windows: **t = +4.15** at 60 trees
