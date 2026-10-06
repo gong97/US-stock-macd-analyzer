@@ -34,6 +34,21 @@ Known before running, not part of the registration: the PIT $5 rule reads
 adjusted closes, which later reverse splits inflate (found 2026-10-06 in the
 ML work), so some collapsed penny stocks may be members. Reported, not fixed.
 
+Results (2026-10-06; 16,801 events in 1,582 stocks, 17 quarters, 200 draws)
+---------------------------------------------------------------------------
+Threshold dir t >= +3.16 (within-firm null, median +1.79).
+
+    item      events  mean     dir t  quarters  halves             verdict
+    H1 beat    3,512  +0.0290  +2.48    71%     +0.0146 / +0.0451  not effective
+    H2 miss    3,389  +0.0010  -0.09    53%     +0.0170 / -0.0171  not effective
+
+Reading, as registered: the beat failed although survivorship favoured it,
+so the beat line closes and pead-us-forward's beat item is moot. It failed
+on the t bar alone (same direction and a size at least as large as in
+2015-2026, 71% of quarters, both halves positive) with only 17 quarters --
+low power, recorded as context, not as a reason to reopen. The miss failed,
+which closes nothing; pead-us-forward's miss item stays.
+
 Usage (run as a file)
 ---------------------
     .\.venv\Scripts\python.exe scripts\pead_backfill.py --smoke   # event counts only

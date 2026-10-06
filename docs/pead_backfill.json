@@ -1,0 +1,80 @@
+{
+ "events": 16801,
+ "stocks": 1582,
+ "items": {
+  "H1_beat": {
+   "stats": {
+    "mean": 0.028974235429053613,
+    "t": 2.479190597542658,
+    "directional_t": 2.479190597542658,
+    "quarters": 17,
+    "share_in_direction": 0.7058823529411765,
+    "first_half_mean": 0.014614656097820243,
+    "second_half_mean": 0.04512876217669116,
+    "event_days": 686,
+    "events": 3512
+   },
+   "verdict": "not effective",
+   "h10": {
+    "mean": 0.029358718837431904,
+    "t": 3.0706317749297374,
+    "directional_t": 3.0706317749297374,
+    "quarters": 17,
+    "share_in_direction": 0.7647058823529411,
+    "first_half_mean": 0.019712619263275364,
+    "second_half_mean": 0.04021058085835801,
+    "event_days": 686,
+    "events": 3512
+   },
+   "h60": {
+    "mean": 0.035883654661162945,
+    "t": 2.9349201985173154,
+    "directional_t": 2.9349201985173154,
+    "quarters": 17,
+    "share_in_direction": 0.8235294117647058,
+    "first_half_mean": 0.02302067408859863,
+    "second_half_mean": 0.05035450780529781,
+    "event_days": 686,
+    "events": 3511
+   }
+  },
+  "H2_miss": {
+   "stats": {
+    "mean": 0.0009518304717446069,
+    "t": 0.09241881646332262,
+    "directional_t": -0.09241881646332262,
+    "quarters": 17,
+    "share_in_direction": 0.5294117647058824,
+    "first_half_mean": 0.016996452531222082,
+    "second_half_mean": -0.017098369345167553,
+    "event_days": 703,
+    "events": 3389
+   },
+   "verdict": "not effective",
+   "h10": {
+    "mean": 0.005861493074665593,
+    "t": 0.5339797679674548,
+    "directional_t": -0.5339797679674548,
+    "quarters": 17,
+    "share_in_direction": 0.47058823529411764,
+    "first_half_mean": 0.016845514512073348,
+    "second_half_mean": -0.006495531042418134,
+    "event_days": 703,
+    "events": 3389
+   },
+   "h60": {
+    "mean": 0.013207066082663255,
+    "t": 1.4132261309336405,
+    "directional_t": -1.4132261309336405,
+    "quarters": 17,
+    "share_in_direction": 0.4117647058823529,
+    "first_half_mean": 0.03272747876384584,
+    "second_half_mean": -0.00875339818366716,
+    "event_days": 703,
+    "events": 3389
+   }
+  }
+ },
+ "threshold": 3.1578355946566483,
+ "null_median": 1.7882754231747968
+}
