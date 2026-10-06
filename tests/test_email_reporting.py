@@ -378,3 +378,15 @@ def test_plain_text_body_has_no_score_or_buy_label() -> None:
     text = "\n".join(build_email_body_lines([result], "run", build_report_summary([result])))
     assert "score:" not in text and "label:" not in text and "Strong Buy" not in text
     assert "skills: pullback, trend" in text
+
+
+def test_divergence_list_shows_the_dates_of_the_two_extremes() -> None:
+    from us_macd_webapp import build_divergence_items
+
+    items = build_divergence_items([
+        {"ticker": "MSFT", "name": "Microsoft", "has_bearish_divergence": True,
+         "divergence_spans": {"bearish": ["2026-08-20", "2026-09-25"]}},
+        {"ticker": "OLD", "name": "No spans recorded", "has_bullish_divergence": True},
+    ])
+    assert items[0]["divergences"] == ["bearish divergence (2026-08-20 ~ 2026-09-25)"]
+    assert items[1]["divergences"] == ["bullish divergence"]

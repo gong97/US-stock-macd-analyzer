@@ -1235,6 +1235,12 @@ def analyze_ticker(
 
     result["has_bullish_divergence"] = bullish is not None
     result["has_bearish_divergence"] = bearish is not None
+    # Dates of the two price extremes each divergence is drawn between.
+    result["divergence_spans"] = {
+        kind: [df.index[div.price_idx_1].date().isoformat(), df.index[div.price_idx_2].date().isoformat()]
+        for kind, div in (("bullish", bullish), ("bearish", bearish))
+        if div is not None
+    }
     result["buy_signal"] = asdict(buy_signal) if buy_signal is not None else None
     result["sell_signals"] = [asdict(signal) for signal in sell_signals]
     result["earnings_warning"] = earnings_warning

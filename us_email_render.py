@@ -32,9 +32,12 @@ _RULE = "#e8eaed"    # hairline separators
 
 # Why every MACD divergence signal in the report is labelled reference only.
 MACD_EVIDENCE = (
-    "MACD divergence signals are reference only, not a decision input: tested "
-    "on A-shares, recomputed day by day, they showed no edge (2026-09); they "
-    "have not been tested separately on US stocks."
+    "Reference only, not a buy or sell signal. Dates are the two price highs "
+    "(bearish) or lows (bullish) the divergence is drawn between. Tested on "
+    "A-shares by replaying each day with only the data known then (2026-09): "
+    "stocks with a confirmed divergence did no better than random picks. Not "
+    "tested on US stocks, where similar technical signals showed no edge on "
+    "large caps."
 )
 
 # Matches the first percentage in a free-form string. Used only to pick a

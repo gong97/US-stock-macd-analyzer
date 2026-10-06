@@ -526,11 +526,13 @@ def build_report_summary(results: list[dict]) -> dict:
 
 
 def _divergence_labels(result: dict) -> list[str]:
+    """E.g. "bearish divergence (2026-08-20 ~ 2026-09-25)": the two price extremes."""
+    spans = result.get("divergence_spans") or {}
     labels = []
-    if result.get("has_bullish_divergence"):
-        labels.append("bullish divergence")
-    if result.get("has_bearish_divergence"):
-        labels.append("bearish divergence")
+    for kind in ("bullish", "bearish"):
+        if result.get(f"has_{kind}_divergence"):
+            span = spans.get(kind)
+            labels.append(f"{kind} divergence ({span[0]} ~ {span[1]})" if span else f"{kind} divergence")
     return labels
 
 
