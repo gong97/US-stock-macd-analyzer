@@ -88,6 +88,32 @@ Decided in advance
 Decision date: the first full run decides. Output docs/macd_trigger_eval_sp500.json;
 the script refuses to overwrite it.
 
+Results (2026-10-06; 501 symbols, signals 2016-01 ~ 2026-09, 200 draws)
+-----------------------------------------------------------------------
+Threshold 1.97 (null median 0.60). dir t is t in the item's direction;
+halves are the mean within-day percentile minus 0.5.
+
+    item                     events  dir t  quarters  halves             verdict
+    H1 bearish divergence   220,699  +2.00    49%     -0.0020 / -0.0119  not effective
+    H2 sell trigger          12,861  +0.76    44%     +0.0014 / -0.0099  not effective
+    H3 buy trigger            1,780  -0.47    51%     -0.0250 / +0.0135  not effective
+
+**Verdict: none effective, none significantly wrong-way.** H1 clears the t
+threshold by a hair but fails the 60%-of-quarters rule (49%), and its size is
+0.7 percentile point. With B4 (bullish divergence, t +0.16) this leaves no
+MACD divergence signal with an edge on US large caps, as on A-shares.
+
+Reported only: sell types break_sma5 -0.05, break_sma10 +0.29,
+macd_dead_cross +1.07, vol_price_bearish +0.35, upper_shadow +0.41,
+shrinking_new_high -0.49; buy types ma_cross -0.32 (1,588 events),
+candle_break +1.70 (192 events, +0.0515 -- small, below the bar, and a new
+hypothesis if pursued); bearish divergences with the sell prerequisite passed
++1.74, failed +1.51; bullish with buy prerequisites failed -0.32.
+
+Handling, as decided in advance: all three recorded rejected; the report's
+evidence line says "tested on the S&P 500, no edge". Nothing is removed (no
+item is significantly wrong-way).
+
 Usage (run as a file: the replay uses worker processes)
 --------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\macd_trigger_eval.py --smoke 20   # timing and event counts only

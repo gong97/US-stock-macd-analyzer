@@ -34,11 +34,11 @@ _RULE = "#e8eaed"    # hairline separators
 MACD_EVIDENCE = (
     "Reference only, not a buy or sell signal. Dates are the two price highs "
     "(bearish) or lows (bullish) the divergence is drawn between. Tested on "
-    "the S&P 500, 2016-2026, replaying each day with only the data known then "
-    "(scripts/skill_eval.py): stocks with a bullish divergence in the last 60 "
-    "bars did no better than the rest (t +0.16, 113k events). A-share replays "
-    "found the same. Bearish divergences and the buy/sell triggers themselves "
-    "have not been tested on US stocks."
+    "the S&P 500, 2016-2026, replaying each day with only the data known then: "
+    "bullish divergences (t +0.16), bearish divergences (t -2.00, but in only "
+    "half the quarters, 0.7 percentile point), sell triggers (t -0.76) and buy "
+    "triggers (t -0.47, the wrong way) -- none had an edge. A-share replays "
+    "found the same."
 )
 
 # Matches the first percentage in a free-form string. Used only to pick a
