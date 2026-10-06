@@ -1,11 +1,15 @@
-"""The small/mid-cap ML ranking, read for the daily report's weak-reference section.
+"""The ML bottom-10 small/mid-cap list for the daily report, with market data for a short decision.
 
-us_ml_publish.py runs on the local machine every week and uploads
-us_ml_smallmid.csv / .meta.json to the release us-ml-latest; the daily-report
-workflow downloads them and points US_ML_AVOID_PATH at the CSV. The report
-attaches the ranking and says how many names sit in the avoid tail. It never
-scores anything, and the report's own tickers (all S&P 500) are not in it:
-the tail effect is a small/mid-cap one (docs/ml-findings.md).
+us_ml_publish.py runs on the local machine every week: it ranks small and mid
+caps outside the S&P 500 and uploads us_ml_smallmid.meta.json to the release
+us-ml-latest, holding the 10 lowest-ranked names with a close of at least $10.
+The daily-report workflow downloads it and points US_ML_AVOID_PATH at it. Here
+each name gets live data at report time: price and recent moves, size and
+liquidity, short interest, earnings date, ownership. A weak reference, never
+scored; the report's own tickers (all S&P 500) are not on it.
+
+Not available from free sources and said so in the section: borrow cost and
+whether shares can be borrowed at all. Check those at the broker.
 
 Off unless US_ML_AVOID_PATH is set, like the ML rank before it: a file that
 happens to be lying around must not switch a section on. When it is set but
@@ -16,62 +20,244 @@ of disappearing.
 from __future__ import annotations
 
 import json
+import logging
 import os
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import Callable
+
+logger = logging.getLogger(__name__)
 
 # Published weekly; a little over a week of slack for a missed Saturday run.
 MAX_AGE_DAYS = int(os.environ.get("US_ML_AVOID_MAX_AGE_DAYS", "10"))
+# Flags. Short interest this high, or this many days to cover, is where squeezes
+# start; a holding period of 10 sessions spans about 14 calendar days; below
+# this average daily dollar volume a position is hard to get out of.
+SQUEEZE_SHORT_FLOAT = 0.20
+SQUEEZE_DAYS_TO_COVER = 7.0
+EARNINGS_WINDOW_DAYS = 14
+THIN_DOLLAR_VOLUME = 2e6
+
+INFO_FIELDS = (
+    "shortName", "sector", "industry", "marketCap", "floatShares", "sharesShort",
+    "sharesShortPriorMonth", "shortPercentOfFloat", "shortRatio", "dateShortInterest",
+    "beta", "fiftyTwoWeekHigh", "fiftyTwoWeekLow", "heldPercentInsiders",
+    "heldPercentInstitutions", "earningsTimestampStart", "earningsTimestamp",
+)
 
 
 def load_avoid(path: str | None = None, today: date | None = None) -> dict | None:
-    """None when switched off; otherwise a status dict for the section."""
+    """None when switched off; otherwise a status dict carrying the list."""
     path = (path if path is not None else os.environ.get("US_ML_AVOID_PATH", "")).strip()
     if not path:
         return None
-    csv_path = Path(path)
-    meta_path = csv_path.with_name(csv_path.stem + ".meta.json")
-    if not csv_path.is_file() or not meta_path.is_file():
-        return {"status": "missing", "detail": "no ranking was downloaded from us-ml-latest"}
+    meta_path = Path(path)
+    if not meta_path.is_file():
+        return {"status": "missing", "detail": "nothing was downloaded from us-ml-latest"}
     try:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         as_of = date.fromisoformat(meta["as_of"])
-    except (ValueError, KeyError, json.JSONDecodeError) as exc:
-        return {"status": "missing", "detail": f"unreadable metadata ({exc})"}
+        bottom = list(meta["bottom"])
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        return {"status": "missing", "detail": f"unreadable file ({exc})"}
 
     age = ((today or date.today()) - as_of).days
-    info = {
+    return {
+        "status": "stale" if age > MAX_AGE_DAYS else "ok",
         "as_of": meta["as_of"],
         "age_days": age,
         "names": meta.get("names"),
-        "avoid": meta.get("avoid"),
-        "avoid_share": meta.get("avoid_share", 0.10),
+        "list_min_close": meta.get("list_min_close", 10.0),
+        "bottom": bottom,
         "evidence": meta.get("evidence", ""),
-        "csv_path": str(csv_path),
-        "attachment_name": f"us_ml_smallmid_{meta['as_of']}.csv",
     }
-    info["status"] = "stale" if age > MAX_AGE_DAYS else "ok"
-    return info
+
+
+def _yf_history(symbols: list[str]) -> dict:
+    import yfinance as yf
+
+    raw = yf.download(symbols, period="3mo", interval="1d", auto_adjust=True,
+                      progress=False, threads=True, group_by="ticker")
+    out = {}
+    for s in symbols:
+        try:
+            f = raw[s] if len(symbols) > 1 else raw
+            f = f.dropna(how="all")
+            if not f.empty:
+                out[s] = f
+        except KeyError:
+            continue
+    return out
+
+
+def _yf_info(symbol: str) -> dict:
+    import yfinance as yf
+
+    info = yf.Ticker(symbol).info or {}
+    return {k: info.get(k) for k in INFO_FIELDS}
+
+
+def _num(v) -> float | None:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if f == f else None
+
+
+def market_data(
+    symbols: list[str],
+    history: Callable[[list[str]], dict] = _yf_history,
+    info: Callable[[str], dict] = _yf_info,
+    today: date | None = None,
+) -> dict[str, dict]:
+    """Per symbol: price, moves, liquidity, short interest, earnings, ownership, flags.
+
+    Never raises: a name whose data cannot be fetched gets what could be, and
+    the rest shows as n/a.
+    """
+    today = today or date.today()
+    try:
+        hist = history(symbols)
+    except Exception as exc:
+        logger.warning("ML list: price history failed: %s", exc)
+        hist = {}
+
+    out = {}
+    for s in symbols:
+        row: dict = {}
+        f = hist.get(s)
+        if f is not None and len(f) >= 2:
+            cols = {str(c).lower(): c for c in f.columns}
+            close, high, low, vol = (f[cols[k]] for k in ("close", "high", "low", "volume"))
+            row["price"] = float(close.iloc[-1])
+            row["chg_1d"] = float(close.iloc[-1] / close.iloc[-2] - 1)
+            if len(close) > 20:
+                row["chg_20d"] = float(close.iloc[-1] / close.iloc[-21] - 1)
+            row["dollar_volume_20d"] = float((close * vol).tail(20).mean())
+            row["range_pct_14d"] = float(((high - low) / close).tail(14).mean())
+            row["price_date"] = str(f.index[-1].date())
+        try:
+            row.update({k: v for k, v in info(s).items() if v is not None})
+        except Exception as exc:
+            logger.warning("ML list: info for %s failed: %s", s, exc)
+
+        flags = []
+        spf, dtc = _num(row.get("shortPercentOfFloat")), _num(row.get("shortRatio"))
+        if (spf is not None and spf >= SQUEEZE_SHORT_FLOAT) or (dtc is not None and dtc >= SQUEEZE_DAYS_TO_COVER):
+            flags.append("squeeze risk")
+        earn = None
+        for key in ("earningsTimestampStart", "earningsTimestamp"):
+            ts = _num(row.get(key))
+            if ts:
+                d = datetime.fromtimestamp(ts, tz=timezone.utc).date()
+                if d >= today and (earn is None or d < earn):
+                    earn = d
+        if earn:
+            row["next_earnings"] = str(earn)
+            if (earn - today).days <= EARNINGS_WINDOW_DAYS:
+                flags.append("earnings inside a 10-day hold")
+        dv = _num(row.get("dollar_volume_20d"))
+        if dv is not None and dv < THIN_DOLLAR_VOLUME:
+            flags.append("thin trading")
+        row["flags"] = flags
+        out[s] = row
+    return out
+
+
+def _money(v) -> str:
+    v = _num(v)
+    if v is None:
+        return "n/a"
+    for unit, size in (("B", 1e9), ("M", 1e6), ("K", 1e3)):
+        if abs(v) >= size:
+            return f"${v / size:.1f}{unit}"
+    return f"${v:.0f}"
+
+
+def _pct(v, signed: bool = False) -> str:
+    v = _num(v)
+    if v is None:
+        return "n/a"
+    return f"{v:+.1%}" if signed else f"{v:.1%}"
+
+
+def _shares(v) -> str:
+    v = _num(v)
+    if v is None:
+        return "n/a"
+    return f"{v / 1e6:.1f}M" if v >= 1e6 else f"{v / 1e3:.0f}K"
+
+
+def describe_rows(info: dict, market: dict[str, dict]) -> list[dict]:
+    """Each listed name as three text lines plus its flags, shared by HTML and plain text."""
+    rows = []
+    for b in info["bottom"]:
+        s = b["symbol"]
+        m = market.get(s, {})
+        price = _num(m.get("price"))
+        head = (f"{s} {m.get('shortName', '')}".strip()
+                + f" | ${price:.2f} ({_pct(m.get('chg_1d'), True)})" if price is not None
+                else f"{s} {m.get('shortName', '')}".strip() + f" | ${b['close']:.2f} at ranking")
+        head += f" | ML score {b['score']:+.4f}, #{b.get('position', '?')} lowest of {b.get('eligible', '?')} over ${info['list_min_close']:.0f}"
+
+        hi, lo = _num(m.get("fiftyTwoWeekHigh")), _num(m.get("fiftyTwoWeekLow"))
+        off_high = f"{price / hi - 1:+.0%} from high" if price and hi else ""
+        shorts = _num(m.get("sharesShort"))
+        prior = _num(m.get("sharesShortPriorMonth"))
+        short_chg = f", {shorts / prior - 1:+.0%} vs prior month" if shorts and prior else ""
+        si_date = ""
+        if _num(m.get("dateShortInterest")):
+            si_date = f" (as of {datetime.fromtimestamp(m['dateShortInterest'], tz=timezone.utc).date()})"
+
+        size = (f"Mkt cap {_money(m.get('marketCap'))} | avg $vol 20d {_money(m.get('dollar_volume_20d'))}"
+                f" | float {_shares(m.get('floatShares'))}"
+                f" | short {_pct(m.get('shortPercentOfFloat'))} of float, {_num(m.get('shortRatio')) or 'n/a'} days to cover"
+                f"{short_chg}{si_date}")
+        range_52w = f"52w ${lo:.2f}-${hi:.2f} {off_high}".rstrip() if lo and hi else "52w n/a"
+        context = (f"20d {_pct(m.get('chg_20d'), True)} | {range_52w}"
+                   + f" | beta {_num(m.get('beta')) or 'n/a'} | daily range {_pct(m.get('range_pct_14d'))}"
+                   f" | insiders {_pct(m.get('heldPercentInsiders'))}, institutions {_pct(m.get('heldPercentInstitutions'))}"
+                   f" | next earnings {m.get('next_earnings', 'n/a')}"
+                   f" | {m.get('sector', 'n/a')} / {m.get('industry', 'n/a')}")
+        rows.append({"symbol": s, "head": head, "size": size, "context": context, "flags": m.get("flags", [])})
+    return rows
 
 
 def describe_avoid(info: dict) -> str:
-    """One sentence for the section, shared by the HTML and plain-text versions."""
+    """The section's lead sentence, shared by the HTML and plain-text versions."""
     if info["status"] == "missing":
         return f"Unavailable today ({info['detail']})."
     if info["status"] == "stale":
-        return (f"Not attached: the ranking is from {info['as_of']}, {info['age_days']} days old "
+        return (f"Not shown: the ranking is from {info['as_of']}, {info['age_days']} days old "
                 "(refreshed weekly by the local task, which may have missed a run).")
-    return (f"Ranking as of {info['as_of']}: {info['names']} small and mid caps outside the S&P 500, "
-            f"the bottom {info['avoid']} ({info['avoid_share']:.0%}) flagged avoid. "
-            f"Full ranking attached ({info['attachment_name']}): look a small or mid cap up "
-            "there before buying it. Large caps are not ranked; the model has no edge on them.")
+    return (f"Ranking as of {info['as_of']} ({info['names']} small and mid caps outside the S&P 500): "
+            f"the 10 lowest-ranked with a close of at least ${info['list_min_close']:.0f}. Market data "
+            "at report time. Borrow cost and availability are not available here: check them at the "
+            "broker before shorting.")
+
+
+def attach_market_data(info: dict | None, fetch: Callable[[list[str]], dict] | None = None) -> dict | None:
+    """Add the per-name rows (live market data) to a fresh list; in place, returns *info*."""
+    if not info or info.get("status") != "ok":
+        return info
+    symbols = [b["symbol"] for b in info["bottom"]]
+    market = (fetch or market_data)(symbols)
+    info["rows"] = describe_rows(info, market)
+    return info
 
 
 def format_avoid_lines(info: dict | None) -> list[str]:
     """Plain-text version of the section."""
     if not info:
         return []
-    lines = ["=== Small/Mid-Cap ML Avoid List (weak reference) ===", f"  {describe_avoid(info)}"]
+    lines = ["=== Small/Mid-Cap ML Bottom 10 (weak reference) ===", f"  {describe_avoid(info)}"]
+    for r in info.get("rows") or []:
+        lines.append(f"  {r['head']}")
+        lines.append(f"      {r['size']}")
+        lines.append(f"      {r['context']}")
+        if r["flags"]:
+            lines.append(f"      ! {', '.join(r['flags'])}")
     if info.get("evidence"):
         lines.append(f"  {info['evidence']}")
     lines.append("")

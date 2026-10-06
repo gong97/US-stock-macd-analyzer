@@ -4,12 +4,12 @@ What it is for
 --------------
 A weak reference, never scored (decided 2026-10-06, as in the A-share
 report): the model's edge sits in the bottom tail of small and mid caps
-(docs/ml-findings.md, "Where the edge sits"). Outside the S&P 500, the weekly
-bottom 20 trailed the median by 14 percentile points (t -8.0) and the bottom
-decile by 4 (t -3.3); the top 20 was no better than the median, and S&P 500
-names at the bottom of the market did not lag at all. So the output is a
-lookup: the full small/mid-cap ranking, bottom 10% flagged "avoid", for
-checking a name before buying it. Large caps get nothing.
+(docs/ml-findings.md, "Where the edge sits"); the top of the ranking is no
+better than the median, and S&P 500 names at the bottom of the market did
+not lag at all. So the report lists the bottom: the 10 lowest-ranked small
+and mid caps with a close of at least $10 (the user's choice, 2026-10-06;
+measured 2025-01 ~ 2026-08 at -0.183 percentile over 10 days, t -9.3, 84% of
+75 weeks below the median). Large caps get nothing.
 
 Each run
 --------
@@ -20,14 +20,15 @@ Each run
 2. Score the latest session for broad_pit's current members, drop today's
    S&P 500 (instruments/sp500.txt from the same store) and names whose last
    close is under $5 (MIN_LAST_CLOSE), rank 0 (weakest) to 1.
-3. Write us_ml_smallmid.csv (symbol, rank_pct, avoid) and
-   us_ml_smallmid.meta.json; upload both to the release us-ml-latest, which
-   the daily report downloads.
+3. Pick the bottom list: the LIST_SIZE lowest-ranked names whose last close
+   is at least LIST_MIN_CLOSE. Write it into us_ml_smallmid.meta.json and
+   upload that to the release us-ml-latest; the daily report downloads it and
+   adds live market data. The full ranking stays local (us_ml_smallmid.csv).
 4. Append the whole ranking to ~/.qlib/forward_archive/ml_rank_log.csv (the
-   avoid names are rank_pct <= avoid share; the rest are the peers they are
-   scored against), and every ranked symbol to ml_symbols.txt, which
-   us_forward_archive.py adds to the names it archives. The forward review
-   (ml-avoid-forward) is scored from these. Never deleted.
+   peers the list is scored against) and the list to ml_bottom_log.csv, and
+   every ranked symbol to ml_symbols.txt, which us_forward_archive.py adds to
+   the names it archives. The forward review (ml-avoid-forward) is scored
+   from these. Never deleted.
 
 Refuses to publish when a feature column is entirely NaN (check_feature_coverage)
 or fewer than MIN_NAMES names were scored.
@@ -69,13 +70,19 @@ MIN_NAMES = 1500
 # 250-day median of $55.50 at a last close of $1.23 (2026-10-02). The last
 # close is the real one, so it is checked here; names below it are not ranked.
 MIN_LAST_CLOSE = 5.0
+# The list the report shows (the user's spec, 2026-10-06).
+LIST_SIZE = 10
+LIST_MIN_CLOSE = 10.0
 CSV_NAME = "us_ml_smallmid.csv"
 META_NAME = "us_ml_smallmid.meta.json"
 EVIDENCE = (
-    "Weak reference, never scored. Outside the S&P 500 the model's bottom decile trailed the "
-    "median by 4 percentile points over 10 days (t -3.3, 2025-01 ~ 2026-08) and its bottom 20 "
-    "by 14 (t -8.0); its top names were no better than the median, and large caps at the "
-    "bottom did not lag. Forward review registered (ml-avoid-forward)."
+    "Weak reference, never scored. Measured 2025-01 ~ 2026-08 (75 weekly lists, a period "
+    "that overlaps the model's own validation, so a description, not a test): the 10 "
+    "lowest-ranked small/mid caps over $10 returned about 9 points less than the median "
+    "over the next 10 days (percentile -0.18, t -9.3, below the median in 84% of weeks). "
+    "Not measured: borrow cost or availability, squeezes, slippage. The model's top names "
+    "were no better than the median and large caps at the bottom did not lag. Forward "
+    "review registered (ml-avoid-forward, first look 2027-01)."
 )
 
 
@@ -105,7 +112,8 @@ def rank_smallmid(
     if last_close is not None:
         s = s[last_close.reindex(s.index).fillna(0) >= min_last_close]
     rank = s.rank(pct=True, method="average")
-    out = pd.DataFrame({"symbol": rank.index, "rank_pct": rank.round(4).values})
+    out = pd.DataFrame({"symbol": rank.index, "score": s[rank.index].round(5).values,
+                        "rank_pct": rank.round(4).values})
     out["avoid"] = out["rank_pct"] <= avoid_share
     return out.sort_values("rank_pct").reset_index(drop=True)
 
@@ -172,6 +180,39 @@ def log_ranking(table: pd.DataFrame, as_of: str, archive_dir: Path = ARCHIVE_DIR
     names.write_text("\n".join(sorted(known)) + "\n", encoding="utf-8")
 
 
+def bottom_list(
+    table: pd.DataFrame,
+    last_close: pd.Series,
+    size: int = LIST_SIZE,
+    min_close: float = LIST_MIN_CLOSE,
+) -> list[dict]:
+    """Price filter first, then the *size* lowest-ranked of what is left.
+
+    ``position`` counts from the bottom among the names over *min_close*
+    (1 = lowest), out of ``eligible``; ``rank_pct`` stays the rank among
+    all names ranked that week.
+    """
+    close = last_close.reindex(table["symbol"]).values
+    eligible = table.assign(close=close)
+    eligible = eligible[eligible["close"] >= min_close].sort_values("score")
+    picked = eligible.head(size)
+    return [
+        {"symbol": r.symbol, "score": float(r.score), "rank_pct": float(r.rank_pct),
+         "close": round(float(r.close), 2), "position": i + 1, "eligible": int(len(eligible))}
+        for i, r in enumerate(picked.itertuples())
+    ]
+
+
+def log_bottom(bottom: list[dict], as_of: str, archive_dir: Path = ARCHIVE_DIR) -> None:
+    """The list as shown, one copy per as_of date: what ml-avoid-forward scores."""
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    log = archive_dir / "ml_bottom_log.csv"
+    if log.exists() and as_of in set(pd.read_csv(log, usecols=["as_of"])["as_of"].astype(str)):
+        return
+    pd.DataFrame(bottom).assign(as_of=as_of)[["as_of", "position", "symbol", "score", "rank_pct", "close"]].to_csv(
+        log, mode="a", header=not log.exists(), index=False)
+
+
 def upload(paths: list[Path]) -> None:
     def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
         return subprocess.run(["gh", *args, "--repo", GITHUB_REPO], capture_output=True, text=True, check=check)
@@ -198,23 +239,28 @@ def run(qlib_dir: Path = QLIB_DIR, out_dir: Path = OUT_DIR, do_upload: bool = Tr
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path, meta_path = out_dir / CSV_NAME, out_dir / META_NAME
     table.to_csv(csv_path, index=False)
+    bottom = bottom_list(table, last_close)
     meta = {
         "as_of": str(latest.date()),
         "generated": datetime.now().isoformat(timespec="seconds"),
         "trained_through": train_end,
         "universe": f"{MARKET} members on {latest.date()} outside the S&P 500, last close >= ${MIN_LAST_CLOSE:.0f}",
         "names": int(len(table)),
-        "avoid": int(table["avoid"].sum()),
-        "avoid_share": AVOID_SHARE,
+        "list_size": LIST_SIZE,
+        "list_min_close": LIST_MIN_CLOSE,
+        "bottom": bottom,
         "evidence": EVIDENCE,
     }
     meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
     log_ranking(table, str(latest.date()))
+    log_bottom(bottom, str(latest.date()))
 
-    logger.info("%d small/mid caps ranked, %d flagged avoid, as of %s", meta["names"], meta["avoid"], meta["as_of"])
+    logger.info("%d small/mid caps ranked as of %s; bottom list: %s",
+                meta["names"], meta["as_of"], ", ".join(b["symbol"] for b in bottom))
     if do_upload:
-        upload([csv_path, meta_path])
+        # The full ranking stays local; the report shows only the list.
+        upload([meta_path])
     return 0
 
 

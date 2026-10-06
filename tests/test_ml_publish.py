@@ -48,3 +48,15 @@ def test_names_under_the_current_price_floor_are_not_ranked() -> None:
     closes = pd.Series({"PENNY": 1.23, "OK": 7.0, "HIGH": 40.0})
     table = rank_smallmid(scores, exclude=set(), last_close=closes)
     assert table["symbol"].tolist() == ["OK", "HIGH"]
+
+
+def test_bottom_list_filters_on_price_first_then_takes_the_lowest() -> None:
+    from us_ml_publish import bottom_list
+
+    scores = pd.Series({"CHEAP_LOW": -9.0, "LOW": -5.0, "MID": 0.0, "HIGH": 5.0, "LOW2": -4.0})
+    table = rank_smallmid(scores, exclude=set())
+    closes = pd.Series({"CHEAP_LOW": 6.0, "LOW": 12.0, "MID": 50.0, "HIGH": 80.0, "LOW2": 10.0})
+    picked = bottom_list(table, closes, size=2, min_close=10.0)
+    assert [p["symbol"] for p in picked] == ["LOW", "LOW2"]          # CHEAP_LOW under $10
+    assert [p["position"] for p in picked] == [1, 2]
+    assert picked[0]["eligible"] == 4

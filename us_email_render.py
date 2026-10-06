@@ -335,7 +335,7 @@ def render_insider_buys_html(insider: dict | None) -> str:
 
 
 def render_ml_avoid_html(info: dict | None) -> str:
-    """Small/mid-cap ML ranking: a weak reference for lookup, never scored."""
+    """The ML bottom 10 small/mid caps with market data: a weak reference, never scored."""
     if not info:
         return ""
     from us_ml_avoid import describe_avoid
@@ -345,10 +345,21 @@ def render_ml_avoid_html(info: dict | None) -> str:
         f"{html.escape(info.get('evidence', ''))}</div>"
         if info.get("evidence") else ""
     )
+    rows = "".join(
+        f'<div style="padding:7px 0;border-top:1px solid {_RULE};">'
+        f'<div style="color:{_TEXT};font-size:13.5px;font-weight:700;">{html.escape(r["head"])}</div>'
+        f'<div style="color:{_MUTED};font-size:12px;line-height:1.6;">{html.escape(r["size"])}</div>'
+        f'<div style="color:{_MUTED};font-size:12px;line-height:1.6;">{html.escape(r["context"])}</div>'
+        + (f'<div style="color:{_NEG};font-size:12px;font-weight:700;">! {html.escape(", ".join(r["flags"]))}</div>'
+           if r["flags"] else "")
+        + "</div>"
+        for r in info.get("rows") or []
+    )
     return (
-        _section_title("Small/Mid-Cap ML Avoid List (weak reference)")
-        + f'<div style="color:{_MUTED};font-size:13px;line-height:1.6;">'
+        _section_title("Small/Mid-Cap ML Bottom 10 (weak reference)")
+        + f'<div style="color:{_MUTED};font-size:13px;line-height:1.6;margin-bottom:4px;">'
         f"{html.escape(describe_avoid(info))}</div>"
+        + rows
         + footer
     )
 

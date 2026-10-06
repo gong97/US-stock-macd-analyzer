@@ -56,7 +56,7 @@ except ImportError:  # pragma: no cover
 from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_analysis
 from us_email_render import MACD_EVIDENCE, render_email_html
 from us_insider import format_insider_lines, recent_insider_buys
-from us_ml_avoid import format_avoid_lines, load_avoid
+from us_ml_avoid import attach_market_data, format_avoid_lines, load_avoid
 from us_market_correlation import (
     BENCHMARK_TICKER,
     compute_market_correlation,
@@ -730,9 +730,7 @@ def build_email_body_lines(
     return lines
 
 
-def attachment_names(
-    chart_paths: list[str] | None, run_id: str, ml_avoid: dict | None = None
-) -> list[str]:
+def attachment_names(chart_paths: list[str] | None, run_id: str) -> list[str]:
     """Names of the files actually attached, matching send_email_report's logic.
 
     Several charts are merged into a single PDF, so listing the source PNG
@@ -740,12 +738,8 @@ def attachment_names(
     """
     paths = [path for path in (chart_paths or []) if path]
     if len(paths) > 1:
-        names = [f"macd-report-{run_id}.pdf"]
-    else:
-        names = [os.path.basename(path) for path in paths]
-    if ml_avoid and ml_avoid.get("status") == "ok":
-        names.append(ml_avoid["attachment_name"])
-    return names
+        return [f"macd-report-{run_id}.pdf"]
+    return [os.path.basename(path) for path in paths]
 
 
 def _build_email_body(
@@ -774,7 +768,7 @@ def _build_email_body(
         ml_avoid=ml_avoid,
     )
 
-    attachments = attachment_names(chart_paths, run_id, ml_avoid)
+    attachments = attachment_names(chart_paths, run_id)
 
     return render_email_html(
         body_lines,
@@ -886,15 +880,6 @@ def send_email_report(
                         subtype=subtype,
                         filename=os.path.basename(chart_path),
                     )
-
-        if ml_avoid and ml_avoid.get("status") == "ok" and os.path.isfile(ml_avoid["csv_path"]):
-            with open(ml_avoid["csv_path"], "rb") as handle:
-                msg.add_attachment(
-                    handle.read(),
-                    maintype="text",
-                    subtype="csv",
-                    filename=ml_avoid["attachment_name"],
-                )
 
         if smtp_config.port == 465:
             smtp_client = smtplib.SMTP_SSL(smtp_config.host, smtp_config.port, timeout=30)
@@ -1131,9 +1116,10 @@ def _run_report_now() -> None:
     # comes back as status "failed" and the section says so.
     insider = recent_insider_buys()
 
-    # Small/mid-cap ML ranking published weekly by the local task: a weak
-    # reference for lookup, attached, never scored. None when switched off.
-    ml_avoid = load_avoid()
+    # Small/mid-cap ML bottom 10, published weekly by the local task, with live
+    # market data for a short decision: a weak reference, never scored. None
+    # when switched off; never raises on a failed fetch.
+    ml_avoid = attach_market_data(load_avoid())
 
     # Funnel compares pre- and post-filter results, so build it from both.
     fresh_results = filter_fresh_signals(results)

@@ -69,6 +69,7 @@ overlap the walk-forward's last windows, so this is description, not a test.
 | top decile | +0.0137 | +2.73 | 52% |
 | bottom decile | -0.0417 | -3.26 | 40% |
 | bottom 20 | **-0.1404** | **-8.03** | 21% |
+| bottom 10 with close >= $10 (the report's list since 2026-10-06) | **-0.1831** | **-9.32** | 16% |
 | S&P 500 names in the market-wide bottom 20%, vs the market | +0.0316 | +2.46 | 69% |
 
 - The ordering's edge is in its **bottom tail**, as in the A-share model.

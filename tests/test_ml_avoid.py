@@ -1,22 +1,55 @@
-"""The small/mid-cap avoid list in the daily report: off, missing, stale, attached."""
+"""The ML bottom-10 list in the daily report: off, missing, stale, market data, flags."""
 
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from us_ml_avoid import format_avoid_lines, load_avoid
+import pandas as pd
+
+from us_ml_avoid import (
+    attach_market_data,
+    format_avoid_lines,
+    load_avoid,
+    market_data,
+)
+
+BOTTOM = [
+    {"symbol": "AAA", "score": -0.21, "rank_pct": 0.0004, "close": 12.5, "position": 1, "eligible": 1500},
+    {"symbol": "BBB", "score": -0.18, "rank_pct": 0.0012, "close": 30.0, "position": 2, "eligible": 1500},
+]
 
 
 def _publish(tmp_path: Path, as_of: str = "2026-10-02") -> Path:
-    csv = tmp_path / "us_ml_smallmid.csv"
-    csv.write_text("symbol,rank_pct,avoid\nZZZ,0.01,True\nAAA,0.9,False\n", encoding="utf-8")
-    (tmp_path / "us_ml_smallmid.meta.json").write_text(json.dumps({
-        "as_of": as_of, "names": 2950, "avoid": 295, "avoid_share": 0.1, "evidence": "Weak reference, never scored.",
+    meta = tmp_path / "us_ml_smallmid.meta.json"
+    meta.write_text(json.dumps({
+        "as_of": as_of, "names": 2410, "list_min_close": 10.0, "bottom": BOTTOM,
+        "evidence": "Weak reference, never scored.",
     }), encoding="utf-8")
-    return csv
+    return meta
+
+
+def _history(symbols):
+    idx = pd.bdate_range("2026-07-01", periods=40)
+    out = {}
+    for s in symbols:
+        close = pd.Series(range(40, 0, -1), index=idx, dtype=float)       # falling
+        out[s] = pd.DataFrame({"Close": close, "High": close * 1.05, "Low": close * 0.95,
+                               "Volume": 100_000.0})
+    return out
+
+
+def _info(symbol):
+    ts = datetime(2026, 10, 12, tzinfo=timezone.utc).timestamp()
+    base = {"shortName": f"{symbol} Corp", "marketCap": 4.2e8, "floatShares": 3.0e7,
+            "sharesShort": 6.0e6, "sharesShortPriorMonth": 5.0e6, "shortPercentOfFloat": 0.26,
+            "shortRatio": 4.1, "beta": 2.2, "fiftyTwoWeekHigh": 80.0, "fiftyTwoWeekLow": 1.0,
+            "sector": "Healthcare", "industry": "Biotechnology", "earningsTimestampStart": ts}
+    if symbol == "BBB":
+        base.update(shortPercentOfFloat=0.03, shortRatio=1.0, earningsTimestampStart=None)
+    return base
 
 
 def test_off_unless_the_path_is_set(tmp_path: Path, monkeypatch) -> None:
@@ -27,40 +60,62 @@ def test_off_unless_the_path_is_set(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_missing_file_is_reported_not_hidden(tmp_path: Path) -> None:
-    info = load_avoid(str(tmp_path / "us_ml_smallmid.csv"))
+    info = load_avoid(str(tmp_path / "us_ml_smallmid.meta.json"))
     assert info["status"] == "missing"
     assert "Unavailable" in "\n".join(format_avoid_lines(info))
 
 
-def test_fresh_ranking_is_described_and_named_by_date(tmp_path: Path) -> None:
-    info = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
-    assert info["status"] == "ok"
-    assert info["attachment_name"] == "us_ml_smallmid_2026-10-02.csv"
-    text = "\n".join(format_avoid_lines(info))
-    assert "295" in text and "Large caps are not ranked" in text
-    assert "Weak reference, never scored." in text
-
-
-def test_old_ranking_is_flagged_stale(tmp_path: Path) -> None:
-    info = load_avoid(str(_publish(tmp_path, "2026-09-18")), today=date(2026, 10, 6))
+def test_old_list_is_flagged_stale_and_not_shown(tmp_path: Path) -> None:
+    info = attach_market_data(load_avoid(str(_publish(tmp_path, "2026-09-18")), today=date(2026, 10, 6)),
+                              fetch=lambda s: {})
     assert info["status"] == "stale"
-    assert "Not attached" in "\n".join(format_avoid_lines(info))
+    text = "\n".join(format_avoid_lines(info))
+    assert "Not shown" in text and "AAA" not in text
 
 
-def test_email_attaches_the_ranking_only_when_fresh(tmp_path: Path) -> None:
+def test_market_data_and_flags() -> None:
+    data = market_data(["AAA", "BBB"], history=_history, info=_info, today=date(2026, 10, 6))
+    a, b = data["AAA"], data["BBB"]
+    assert a["price"] == 1.0 and a["chg_1d"] == -0.5
+    assert a["next_earnings"] == "2026-10-12"
+    assert "squeeze risk" in a["flags"] and "earnings inside a 10-day hold" in a["flags"]
+    assert "thin trading" in a["flags"]                      # $100K a day
+    assert "squeeze risk" not in b["flags"] and "earnings inside a 10-day hold" not in b["flags"]
+
+
+def test_a_failed_fetch_still_lists_every_name() -> None:
+    def broken(_):
+        raise RuntimeError("yahoo down")
+    data = market_data(["AAA"], history=broken, info=broken, today=date(2026, 10, 6))
+    assert data["AAA"]["flags"] == []
+
+
+def test_section_lists_the_names_with_market_data_and_says_borrow_is_unknown(tmp_path: Path) -> None:
+    info = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
+    attach_market_data(info, fetch=lambda s: market_data(s, history=_history, info=_info, today=date(2026, 10, 6)))
+    text = "\n".join(format_avoid_lines(info))
+    assert "Small/Mid-Cap ML Bottom 10 (weak reference)" in text
+    assert "AAA AAA Corp | $1.00 (-50.0%) | ML score -0.2100, #1 lowest of 1500 over $10" in text
+    assert "short 26.0% of float, 4.1 days to cover, +20% vs prior month" in text
+    assert "Mkt cap $420.0M" in text
+    assert "check them at the broker" in text
+    assert "! squeeze risk" in text
+
+
+def test_email_shows_the_list_and_attaches_no_csv(tmp_path: Path) -> None:
     from us_macd_webapp import SmtpConfig, send_email_report
 
     config = SmtpConfig(host="smtp.example.com", port=587, user="u@example.com",
                         password="x", recipients=["r@example.com"])
-    for today, attached in ((date(2026, 10, 6), True), (date(2026, 10, 30), False)):
-        info = load_avoid(str(_publish(tmp_path)), today=today)
-        server = MagicMock()
-        smtp = MagicMock()
-        smtp.__enter__.return_value = server
-        with patch("us_macd_webapp.smtplib.SMTP", return_value=smtp):
-            send_email_report([{"ticker": "AAPL", "signal": "-", "summary": "-"}], "run-1", config, ml_avoid=info)
-        msg = server.send_message.call_args.args[0]
-        names = [p.get_filename() for p in msg.iter_attachments()]
-        html = msg.get_body(preferencelist=("html",)).get_content()
-        assert ("us_ml_smallmid_2026-10-02.csv" in names) is attached
-        assert "Small/Mid-Cap ML Avoid List (weak reference)" in html
+    info = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
+    attach_market_data(info, fetch=lambda s: market_data(s, history=_history, info=_info, today=date(2026, 10, 6)))
+    server, smtp = MagicMock(), MagicMock()
+    smtp.__enter__.return_value = server
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=smtp):
+        send_email_report([{"ticker": "AAPL", "signal": "-", "summary": "-"}], "run-1", config, ml_avoid=info)
+    msg = server.send_message.call_args.args[0]
+    names = [p.get_filename() for p in msg.iter_attachments()]
+    html = msg.get_body(preferencelist=("html",)).get_content()
+    assert not any(n and n.endswith(".csv") for n in names)
+    assert "Small/Mid-Cap ML Bottom 10 (weak reference)" in html
+    assert "AAA Corp" in html and "squeeze risk" in html

@@ -51,20 +51,21 @@ jobs:
           key: insider-daily-${{ github.run_id }}
           restore-keys: insider-daily-
 
-      # Small/mid-cap ML ranking, published weekly to the release us-ml-latest
-      # by us_ml_publish.py on the local machine (qlib data and training live
-      # there). A weak reference attached to the email, never scored. A
-      # missing release only makes the section say "unavailable".
-      - name: Download ML small/mid-cap ranking
+      # ML bottom-10 small/mid caps, published weekly to the release
+      # us-ml-latest by us_ml_publish.py on the local machine (qlib data and
+      # training live there). The report adds live market data; a weak
+      # reference, never scored. A missing release only makes the section
+      # say "unavailable".
+      - name: Download ML small/mid-cap bottom list
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ml
-          gh release download us-ml-latest --pattern 'us_ml_smallmid*' --dir ml             --repo "${{ github.repository }}" || echo "no us-ml-latest release yet"
+          gh release download us-ml-latest --pattern "us_ml_smallmid.meta.json" --dir ml --repo "${{ github.repository }}" || echo "no us-ml-latest release yet"
 
       - name: Send daily report
         env:
-          US_ML_AVOID_PATH: ml/us_ml_smallmid.csv
+          US_ML_AVOID_PATH: ml/us_ml_smallmid.meta.json
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}

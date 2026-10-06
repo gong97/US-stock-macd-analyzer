@@ -70,5 +70,5 @@ def test_daily_report_attaches_the_smallmid_ranking_but_never_ranks_large_caps()
     workflow = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "daily-report.yml"
     content = workflow.read_text(encoding="utf-8")
     assert "gh release download us-ml-latest" in content
-    assert "US_ML_AVOID_PATH: ml/us_ml_smallmid.csv" in content
+    assert "US_ML_AVOID_PATH: ml/us_ml_smallmid.meta.json" in content
     assert "US_QLIB_PRED_PATH" not in content

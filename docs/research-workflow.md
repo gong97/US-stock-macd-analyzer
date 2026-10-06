@@ -310,7 +310,7 @@ miss reads as "new idea" and the closed line gets run again.
 | Forward review: open-market insider buying at S&P 500 companies (daily report weak reference) | 2027-04-15 | [scripts/replicate_insider.py](../scripts/replicate_insider.py) |
 | Forward confirmation: post-earnings drift after a beat / miss on data announced after registration | 2027-11-15 | [docs/forward_universe_broad_20261005.txt](../docs/forward_universe_broad_20261005.txt) |
 | Forward review: skill4 extreme-danger label (in the daily report) on data after registration | 2028-11-15 | [docs/forward_universe_sp500_20261005.txt](../docs/forward_universe_sp500_20261005.txt) |
-| Forward review: the weekly ML small/mid-cap avoid list (daily report weak reference) | 2027-06-15 | [us_ml_publish.py](../us_ml_publish.py) |
+| Forward review: the weekly ML bottom-10 small/mid caps over $10 (daily report weak reference) | 2027-01-15 | [us_ml_publish.py](../us_ml_publish.py) |
 <!-- ledger:end -->
 
 The US ledger starts 2026-09-28 with conclusions reached before this workflow
