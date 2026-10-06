@@ -592,7 +592,6 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                     else None
                 ),
                 "ml_rank_label": result.get("ml_rank_label"),
-                "ml_status": result.get("ml_status"),
                 "confluence": (result.get("confluence") or {}).get("strength"),
                 "confluence_note": (result.get("confluence") or {}).get("note"),
                 "weekly_phrase": weekly_phrase(result["weekly"])
@@ -892,7 +891,7 @@ def send_email_report(
 
 
 def enrich_with_ml_ranks(results: list[dict]) -> str | None:
-    """Attach the model's cross-sectional rank and its verdict, in place.
+    """Attach the model's cross-sectional rank, in place (a weak reference, never scored).
 
     Separate from enrich_results because this is a batch operation: one file
     read, ranked across the whole prediction universe at once, rather than
@@ -907,7 +906,6 @@ def enrich_with_ml_ranks(results: list[dict]) -> str | None:
     unreadable -- the per-ticker rows look exactly as they do with it off, so
     this line is the only place the reader learns it failed.
     """
-    from signal_detector import apply_ml_confirmation, final_signal_label
     from us_qlib_predictor import (
         describe_ml_status,
         describe_rank,
@@ -929,28 +927,15 @@ def enrich_with_ml_ranks(results: list[dict]) -> str | None:
     else:
         logger.info("no ML ranks this run; signals stay technical-only")
 
+    # A weak reference only: the rank is shown and never changes a score or a
+    # label. It has no measured edge on large caps (S&P 500 Rank IC +0.0005 on
+    # the point-in-time re-test), which is all the report's own tickers are.
     for result in results:
         if result.get("error"):
             continue
-
-        skills = result.get("skills") or {}
-        composite = skills.get("composite_score", 0.0)
-        # Only the danger label feeds the overlay now; it is what blocks it.
-        base_label = skills.get("danger") or "-"
         rank = ranks.get(result.get("ticker", ""))
-
-        final_score, adjustment, status = apply_ml_confirmation(
-            composite_score=composite, signal_label=base_label, ml_rank=rank
-        )
-
         result["ml_rank"] = rank
         result["ml_rank_label"] = describe_rank(rank)
-        result["ml_adjustment"] = adjustment
-        result["ml_status"] = status
-        result["final_score"] = final_score
-        result["final_signal_label"] = final_signal_label(
-            final_score, status, base_label
-        )
 
     notice = describe_ml_status(ml_status)
     if notice:

@@ -1267,8 +1267,9 @@ def analyze_ticker(
     result["backtest_metrics"] = asdict(metrics)
     result["backtest_trades"] = [asdict(trade) for trade in trades]
 
-    # The score is retired from the report (see signal_detector); it is kept
-    # only to gate the ML overlay. Its buy labels are not carried at all.
+    # The score is retired from the report (see signal_detector) and no longer
+    # gates the ML rank; it stays in skills for research. Its buy labels are not
+    # carried at all.
     composite_score, _ = compute_composite_score(df, has_macd_divergence=bullish is not None)
     rv_series = compute_relative_volume(df["volume"]) if "volume" in df.columns else pd.Series(dtype=float)
     relative_volume = float(rv_series.iloc[-1]) if len(rv_series) > 0 and pd.notna(rv_series.iloc[-1]) else None

@@ -1,8 +1,7 @@
-"""Tests for ML confirmation and the prediction bridge.
+"""Tests for the prediction bridge: loading, freshness and percentile ranks.
 
-Two invariants carry most of the weight here, and both are about what the
-model is *not* allowed to do: it cannot originate a buy signal, and it cannot
-override a danger flag. Everything else is presentation.
+The model's rank is a weak reference and never changes a score or a label
+(2026-10-06), so the confirm / downgrade rules and their tests are gone.
 """
 
 from datetime import datetime, timedelta
@@ -13,101 +12,6 @@ import pandas as pd
 import pytest
 
 import us_qlib_predictor as predictor
-from signal_detector import apply_ml_confirmation, final_signal_label
-
-
-# ── The two guardrails ────────────────────────────────────────────────────────
-
-
-def test_model_cannot_create_a_signal_from_nothing() -> None:
-    """A top-ranked name with no technical setup stays at zero.
-
-    A cross-sectional rank always has a top quintile, including on days when
-    nothing is worth buying. Letting the rank originate a signal would surface
-    five names every single day regardless of the tape.
-    """
-    score, adjustment, status = apply_ml_confirmation(0.0, "-", ml_rank=0.99)
-
-    assert score == 0.0
-    assert adjustment == 0
-    assert status == "no_technical_setup"
-
-
-def test_danger_beats_the_model() -> None:
-    """High relative volume in a high zone means do not touch it."""
-    for label in ("Danger", "Extreme Danger"):
-        score, adjustment, status = apply_ml_confirmation(3.0, label, ml_rank=0.99)
-        assert score == 0.0
-        assert adjustment == 0
-        assert status == "blocked_by_danger"
-
-
-# ── Adjustment behaviour ──────────────────────────────────────────────────────
-
-
-def test_top_quintile_confirms() -> None:
-    score, adjustment, status = apply_ml_confirmation(2.0, "Strong Buy", ml_rank=0.85)
-    assert score == 3.0
-    assert adjustment == 1
-    assert status == "confirmed"
-
-
-def test_bottom_quintile_downgrades() -> None:
-    score, adjustment, status = apply_ml_confirmation(2.0, "Strong Buy", ml_rank=0.10)
-    assert score == 1.0
-    assert adjustment == -1
-    assert status == "downgraded"
-
-
-def test_middle_ranks_do_not_interfere() -> None:
-    for rank in (0.25, 0.5, 0.75):
-        score, adjustment, status = apply_ml_confirmation(2.0, "Buy", ml_rank=rank)
-        assert score == 2.0
-        assert adjustment == 0
-        assert status == "neutral"
-
-
-def test_thresholds_are_symmetric() -> None:
-    """Asymmetric thresholds would inflate scores across the watchlist."""
-    from signal_detector import ML_BEARISH_RANK, ML_BULLISH_RANK
-
-    assert ML_BULLISH_RANK == pytest.approx(1.0 - ML_BEARISH_RANK)
-
-
-def test_downgrade_cannot_go_negative() -> None:
-    score, _, _ = apply_ml_confirmation(0.5, "Watch", ml_rank=0.01)
-    assert score == 0.0
-
-
-def test_missing_rank_leaves_the_signal_alone() -> None:
-    """No model must mean no change, not a penalty."""
-    for rank in (None, float("nan")):
-        score, adjustment, status = apply_ml_confirmation(2.0, "Buy", ml_rank=rank)
-        assert score == 2.0
-        assert adjustment == 0
-        assert status == "ml_unavailable"
-
-
-# ── Labels ────────────────────────────────────────────────────────────────────
-
-
-def test_labels_distinguish_agreement_from_silence() -> None:
-    """'The model agreed' and 'the model had no opinion' must not look alike."""
-    confirmed = final_signal_label(3.0, "confirmed", "Strong Buy")
-    silent = final_signal_label(2.0, "ml_unavailable", "Strong Buy")
-
-    assert confirmed != silent
-    assert "ML" in confirmed
-    assert silent == "Strong Buy"
-
-
-def test_full_downgrade_is_stated_plainly() -> None:
-    assert final_signal_label(0.0, "downgraded", "Watch") == "ML downgraded to no-trade"
-
-
-def test_danger_label_is_preserved() -> None:
-    """The reason for the block must survive into the report."""
-    assert final_signal_label(0.0, "blocked_by_danger", "Danger") == "Danger"
 
 
 # ── Percentile ranking ────────────────────────────────────────────────────────
@@ -392,10 +296,28 @@ def test_validated_configuration_is_reported_without_alarm(
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
 
-# ── The guardrails must survive the change ────────────────────────────────────
+# ── The rank is a weak reference ──────────────────────────────────────────────
 
 
-def test_guardrails_are_unchanged_by_the_gating_work() -> None:
-    """Re-asserted here because these are the rules that must never regress."""
-    assert apply_ml_confirmation(0.0, "-", ml_rank=0.99)[0] == 0.0
-    assert apply_ml_confirmation(3.0, "Danger", ml_rank=0.99)[0] == 0.0
+def test_rank_is_attached_but_never_changes_a_score_or_label(monkeypatch) -> None:
+    """2026-10-06: shown like the A-share weak references, never scored."""
+    import copy
+
+    import us_macd_webapp
+
+    monkeypatch.setattr(
+        predictor, "get_ml_overlay",
+        lambda tickers: ({"AAA": 0.99, "BBB": 0.01}, {"state": "ok", "detail": "as of 2026-10-02", "as_of": "2026-10-02"}),
+    )
+    results = [
+        {"ticker": "AAA", "skills": {"composite_score": 2.0, "danger": None}, "signal": "buy"},
+        {"ticker": "BBB", "skills": {"composite_score": 3.0, "danger": "Extreme Danger"}, "signal": "-"},
+    ]
+    before = copy.deepcopy(results)
+    us_macd_webapp.enrich_with_ml_ranks(results)
+
+    for got, was in zip(results, before):
+        added = set(got) - set(was)
+        assert added == {"ml_rank", "ml_rank_label"}
+        assert {k: got[k] for k in was} == was
+    assert results[0]["ml_rank"] == 0.99

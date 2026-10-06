@@ -23,7 +23,8 @@ The composite score is retired from the report (2026-09-29). Tested on the
 S&P 500 2016-2026 (scripts/skill_eval.py, pre-registered), none of the bonus
 flags nor the score itself had a measurable edge, and "Strong Buy" leaned
 negative in both halves. The report no longer sorts or labels by it; the
-function stays for research and to gate the ML overlay. Skill 4 was the one
+function stays for research (it no longer gates the ML rank, which is never
+scored since 2026-10-06). Skill 4 was the one
 effective flag, so danger_label is what the report shows.
 
 All text labels are English/ASCII only — no CJK characters.
@@ -221,83 +222,9 @@ def compute_composite_score(
     return float(score), label
 
 
-# ── ML confirmation ───────────────────────────────────────────────────────────
-
-# Percentile thresholds at which the model's ranking modifies a technical
-# signal. Symmetric by design: if the top quintile earns a point, the bottom
-# quintile should lose one, or the score inflates over time.
-ML_BULLISH_RANK = float(os.environ.get("ML_BULLISH_RANK", "0.80"))
-ML_BEARISH_RANK = float(os.environ.get("ML_BEARISH_RANK", "0.20"))
+# ── ML ──────────────────────────────────────────────────────────────────────
+# The model's rank is shown as a weak reference and never changes a score or
+# a label (decided 2026-10-06, as in the A-share report). The confirm /
+# downgrade rules that used to live here were removed with that decision.
 
 
-def apply_ml_confirmation(
-    composite_score: float,
-    signal_label: str,
-    ml_rank: float | None,
-    bullish_rank: float = ML_BULLISH_RANK,
-    bearish_rank: float = ML_BEARISH_RANK,
-) -> tuple[float, int, str]:
-    """Let the model's cross-sectional rank confirm or downgrade a signal.
-
-    Args:
-        composite_score: the six-skill score from compute_composite_score
-        signal_label:    its label; danger labels take precedence over the model
-        ml_rank:         percentile in today's cross-section, 0 weakest to 1
-                         strongest, or None when no model is available
-
-    Returns:
-        (final_score, ml_adjustment, status)
-
-    Two rules do most of the work here, and both are deliberate:
-
-    **The model cannot create a buy on its own.** A score of 0 stays 0 no
-    matter how highly ranked the name is. The model ranks; it does not
-    originate. Without that, every run would surface the top-ranked names
-    whether or not anything technical happened, and a cross-sectional rank
-    always has a top quintile -- even on a day when nothing is worth buying.
-
-    **Danger overrides everything.** High relative volume in a high zone means
-    do not touch it, and a model that has not seen that risk is not entitled to
-    override it.
-    """
-    score = max(0.0, float(composite_score))
-    label = (signal_label or "").strip()
-
-    # compute_composite_score already zeroes the score on danger, but the
-    # label is what carries the reason, and it must not be silently upgraded.
-    if "Danger" in label:
-        return 0.0, 0, "blocked_by_danger"
-
-    if score == 0:
-        return 0.0, 0, "no_technical_setup"
-
-    if ml_rank is None or not isinstance(ml_rank, (int, float)) or ml_rank != ml_rank:
-        return score, 0, "ml_unavailable"
-
-    if ml_rank >= bullish_rank:
-        return score + 1, 1, "confirmed"
-
-    if ml_rank <= bearish_rank:
-        return max(0.0, score - 1), -1, "downgraded"
-
-    return score, 0, "neutral"
-
-
-def final_signal_label(final_score: float, ml_status: str, base_label: str) -> str:
-    """Label the post-ML score, keeping why it changed visible.
-
-    The base label is preserved when the model stayed out of it, so a reader
-    can tell "the model agreed" from "the model had no opinion".
-    """
-    if ml_status == "blocked_by_danger":
-        return base_label
-
-    if ml_status == "confirmed":
-        return f"{base_label} + ML confirmed"
-
-    if ml_status == "downgraded":
-        if final_score <= 0:
-            return "ML downgraded to no-trade"
-        return f"{base_label} - ML doubts"
-
-    return base_label
