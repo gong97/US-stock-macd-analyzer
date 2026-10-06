@@ -11,13 +11,17 @@ The Qlib/Alpha158 model produces a real cross-sectional signal on a broad US
 universe and **no usable signal on the S&P 500**. The overlay is therefore off
 by default and must be enabled deliberately via `US_QLIB_PRED_PATH`.
 
-**Caveat added 2026-10-05: "real" is not established yet.** The broad universe
-is today's top 3000 by last-year dollar volume, projected back to 2015, so it
-is selected on future liquidity as well as survival (research-workflow
-section 4.11). That selection is strongest in small caps, which is exactly
-where this signal lives and the S&P 500 lacks it. Treat the numbers below as
-upper bounds until `pit-universe-retest` has run, and do not enable the
-overlay on their strength alone.
+**Point-in-time re-test, 2026-10-05: the broad signal survives.** The broad
+universe is today's top 3000 by last-year dollar volume, projected back to
+2015, so it was selected on future liquidity as well as survival
+(research-workflow section 4.11). Rebuilt month by month with only the
+liquidity known at the time (`scripts/pit_universe.py`), the same walk-forward
+gives mean Rank IC +0.0589, t +5.80, 9/9 windows
+(`walkforward_pit_broad_vs_sp500.json`); today's list on the same data gives
++0.0307, t +4.39, 8/9 (`walkforward_today_broad_same_data.json`). The
+selection did not create the signal. Survivorship remains (delisted names
+cannot be downloaded), the S&P 500 is still about zero (+0.0005, t +0.06), and
+the signal fades in recent windows (PIT halves +0.0825 / +0.0400).
 
 | configuration | training universe | scored on | mean Rank IC | t | positive windows | August (1000 trees) |
 |---|---|---|---:|---:|---|---|

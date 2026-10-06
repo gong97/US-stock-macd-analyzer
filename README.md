@@ -242,9 +242,9 @@ Two things worth knowing before trusting a backtest over this data:
   constituent source.
 - **`broad` is chosen with future data too.** It ranks today's listings by
   their *last* year of dollar volume and keeps their whole history, so a 2016
-  small cap is in only if it grew into today's top 3000. Results on `broad`,
-  including the ML signal, are upper bounds until the point-in-time re-test
-  (`pit-universe-retest` in the research ledger) has run. See
+  small cap is in only if it grew into today's top 3000. The ML signal has
+  been re-tested on a point-in-time universe and holds (t +5.80); the other
+  results on `broad` are upper bounds until `pit-universe-retest` finishes. See
   [docs/research-workflow.md](docs/research-workflow.md) section 4.11.
 - **`$vwap` is a proxy.** yfinance provides no VWAP, and Alpha158 references
   it — without a substitute the VWAP0 feature is 100% NaN. The typical price
