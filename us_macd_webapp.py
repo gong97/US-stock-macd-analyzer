@@ -56,6 +56,7 @@ except ImportError:  # pragma: no cover
 from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_analysis
 from us_email_render import MACD_EVIDENCE, render_email_html
 from us_insider import format_insider_lines, recent_insider_buys
+from us_ml_avoid import format_avoid_lines, load_avoid
 from us_market_correlation import (
     BENCHMARK_TICKER,
     compute_market_correlation,
@@ -648,6 +649,7 @@ def build_email_body_lines(
     exposure: dict | None = None,
     ml_notice: str | None = None,
     insider: dict | None = None,
+    ml_avoid: dict | None = None,
 ) -> list[str]:
     """Plain-text report body. Mirrors the HTML version's content exactly."""
     lines = [
@@ -678,6 +680,7 @@ def build_email_body_lines(
 
     # Market-wide, so it sits with the other head panels rather than per ticker.
     lines.extend(format_insider_lines(insider))
+    lines.extend(format_avoid_lines(ml_avoid))
 
     # Weekly context sits above the per-ticker detail: whether a daily signal
     # agrees with its weekly trend changes how the detail below should be read.
@@ -727,7 +730,9 @@ def build_email_body_lines(
     return lines
 
 
-def attachment_names(chart_paths: list[str] | None, run_id: str) -> list[str]:
+def attachment_names(
+    chart_paths: list[str] | None, run_id: str, ml_avoid: dict | None = None
+) -> list[str]:
     """Names of the files actually attached, matching send_email_report's logic.
 
     Several charts are merged into a single PDF, so listing the source PNG
@@ -735,8 +740,12 @@ def attachment_names(chart_paths: list[str] | None, run_id: str) -> list[str]:
     """
     paths = [path for path in (chart_paths or []) if path]
     if len(paths) > 1:
-        return [f"macd-report-{run_id}.pdf"]
-    return [os.path.basename(path) for path in paths]
+        names = [f"macd-report-{run_id}.pdf"]
+    else:
+        names = [os.path.basename(path) for path in paths]
+    if ml_avoid and ml_avoid.get("status") == "ok":
+        names.append(ml_avoid["attachment_name"])
+    return names
 
 
 def _build_email_body(
@@ -747,6 +756,7 @@ def _build_email_body(
     funnel: dict | None = None,
     ml_notice: str | None = None,
     insider: dict | None = None,
+    ml_avoid: dict | None = None,
 ) -> str:
     """Render the HTML email body for *results*."""
     summary = build_report_summary(results)
@@ -761,9 +771,10 @@ def _build_email_body(
         exposure=exposure,
         ml_notice=ml_notice,
         insider=insider,
+        ml_avoid=ml_avoid,
     )
 
-    attachments = attachment_names(chart_paths, run_id)
+    attachments = attachment_names(chart_paths, run_id, ml_avoid)
 
     return render_email_html(
         body_lines,
@@ -775,6 +786,7 @@ def _build_email_body(
         attachments=attachments,
         ml_notice=ml_notice,
         insider=insider,
+        ml_avoid=ml_avoid,
     )
 
 
@@ -787,6 +799,7 @@ def send_email_report(
     funnel: dict | None = None,
     ml_notice: str | None = None,
     insider: dict | None = None,
+    ml_avoid: dict | None = None,
 ) -> None:
     """Compose and send the HTML email report via SMTP."""
     if not smtp_config.user or not smtp_config.password:
@@ -825,6 +838,7 @@ def send_email_report(
                 exposure=summarize_market_correlation(results),
                 ml_notice=ml_notice,
                 insider=insider,
+                ml_avoid=ml_avoid,
             )
         )
     )
@@ -837,6 +851,7 @@ def send_email_report(
             funnel=funnel,
             ml_notice=ml_notice,
             insider=insider,
+            ml_avoid=ml_avoid,
         ),
         subtype="html",
     )
@@ -871,6 +886,15 @@ def send_email_report(
                         subtype=subtype,
                         filename=os.path.basename(chart_path),
                     )
+
+        if ml_avoid and ml_avoid.get("status") == "ok" and os.path.isfile(ml_avoid["csv_path"]):
+            with open(ml_avoid["csv_path"], "rb") as handle:
+                msg.add_attachment(
+                    handle.read(),
+                    maintype="text",
+                    subtype="csv",
+                    filename=ml_avoid["attachment_name"],
+                )
 
         if smtp_config.port == 465:
             smtp_client = smtplib.SMTP_SSL(smtp_config.host, smtp_config.port, timeout=30)
@@ -1107,6 +1131,10 @@ def _run_report_now() -> None:
     # comes back as status "failed" and the section says so.
     insider = recent_insider_buys()
 
+    # Small/mid-cap ML ranking published weekly by the local task: a weak
+    # reference for lookup, attached, never scored. None when switched off.
+    ml_avoid = load_avoid()
+
     # Funnel compares pre- and post-filter results, so build it from both.
     fresh_results = filter_fresh_signals(results)
     funnel = build_signal_funnel(results, fresh_results)
@@ -1133,6 +1161,7 @@ def _run_report_now() -> None:
         funnel=funnel,
         ml_notice=ml_notice,
         insider=insider,
+        ml_avoid=ml_avoid,
     )
     logger.info("run_report_now: email report sent for run_id=%s", run_id)
 

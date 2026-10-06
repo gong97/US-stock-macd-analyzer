@@ -62,3 +62,13 @@ def test_valuation_workflow_redacts_credentials_in_diagnostics() -> None:
     assert "REDACTED" in content
     assert "sk-ant-" in content      # the pattern being scrubbed
     assert "oauth_" in content
+
+
+def test_daily_report_attaches_the_smallmid_ranking_but_never_ranks_large_caps() -> None:
+    """The ML weak reference is the small/mid-cap lookup only (2026-10-06):
+    the report's tickers are all S&P 500, where the model has no edge."""
+    workflow = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "daily-report.yml"
+    content = workflow.read_text(encoding="utf-8")
+    assert "gh release download us-ml-latest" in content
+    assert "US_ML_AVOID_PATH: ml/us_ml_smallmid.csv" in content
+    assert "US_QLIB_PRED_PATH" not in content

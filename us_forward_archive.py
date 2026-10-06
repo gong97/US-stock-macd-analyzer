@@ -14,7 +14,8 @@ survivors chosen with in-period data (docs/research-workflow.md 4.11).
 What it keeps
 -------------
 One table, ~/.qlib/forward_archive/prices.parquet: symbol, date, OHLCV for
-every name on the frozen lists, from the first run on. Each run downloads the
+every name on the frozen lists and every name the weekly ML ranking has
+published (ml_symbols.txt), from the first run on. Each run downloads the
 last ~90 sessions by name and merges:
 
   * dates the new download covers are replaced by it;
@@ -138,7 +139,11 @@ def merge(archive: pd.DataFrame, fresh: pd.DataFrame) -> tuple[pd.DataFrame, dic
 def run(archive_dir: Path = ARCHIVE_DIR, lookback_days: int = LOOKBACK_DAYS, pause: float = 2.0) -> int:
     from us_qlib_data import fetch_prices
 
-    symbols = load_symbols()
+    # Plus every name the weekly ML ranking has published (us_ml_publish.py),
+    # which the ml-avoid-forward review scores and which can fall outside the
+    # frozen lists.
+    extra = archive_dir / "ml_symbols.txt"
+    symbols = load_symbols(LISTS + ((extra,) if extra.exists() else ()))
     start = (date.today() - timedelta(days=lookback_days)).isoformat()
     frames = fetch_prices(symbols, start=start, pause_seconds=pause)
     fresh = to_long(frames)

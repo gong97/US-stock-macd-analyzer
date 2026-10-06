@@ -334,6 +334,25 @@ def render_insider_buys_html(insider: dict | None) -> str:
     return _section_title(f"Recent Insider Buying ({len(items)}, weak reference)") + head + rows + footer
 
 
+def render_ml_avoid_html(info: dict | None) -> str:
+    """Small/mid-cap ML ranking: a weak reference for lookup, never scored."""
+    if not info:
+        return ""
+    from us_ml_avoid import describe_avoid
+
+    footer = (
+        f'<div style="color:{_MUTED};font-size:11.5px;line-height:1.6;margin-top:6px;">'
+        f"{html.escape(info.get('evidence', ''))}</div>"
+        if info.get("evidence") else ""
+    )
+    return (
+        _section_title("Small/Mid-Cap ML Avoid List (weak reference)")
+        + f'<div style="color:{_MUTED};font-size:13px;line-height:1.6;">'
+        f"{html.escape(describe_avoid(info))}</div>"
+        + footer
+    )
+
+
 def render_ticker_row_html(row: dict) -> str:
     """Render one ticker as two lines: key fields bold, details demoted below."""
     head = (
@@ -423,6 +442,7 @@ def render_email_html(
     attachments: list[str] | None = None,
     ml_notice: str | None = None,
     insider: dict | None = None,
+    ml_avoid: dict | None = None,
 ) -> str:
     """Assemble the full HTML email.
 
@@ -460,6 +480,7 @@ def render_email_html(
         + render_market_trend_html(market_trend)
         + render_divergence_list_html(divergence_items or [])
         + render_insider_buys_html(insider)
+        + render_ml_avoid_html(ml_avoid)
     )
 
     return (

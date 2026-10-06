@@ -137,7 +137,8 @@ def main() -> int:
     ap.add_argument("--source-dir", required=True)
     ap.add_argument("--qlib-dir", required=True)
     ap.add_argument("--today-list", default=str(REPO / "docs" / "forward_universe_broad_20261005.txt"))
-    ap.add_argument("--summary", default=str(REPO / "docs" / "pit_universe_summary.json"))
+    ap.add_argument("--summary", default=str(REPO / "docs" / "pit_universe_summary.json"),
+                    help="where to write the summary; empty to skip (the weekly task)")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -154,8 +155,11 @@ def main() -> int:
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     logger.info("wrote %s: %d symbols, %d spans", out, len(runs), len(lines))
 
+    if not args.summary:
+        return 0
+
     # Reported, not used to decide (registered): how different the universes are.
-    today = {s.strip() for s in Path(args.today_list).read_text(encoding="utf-8").splitlines() if s.strip()}
+    today ={s.strip() for s in Path(args.today_list).read_text(encoding="utf-8").splitlines() if s.strip()}
     test = calendar[(calendar >= "2022-01-01") & (calendar <= "2026-08-11")]
     pit_days = today_days = both = 0
     for end, names in members.items():

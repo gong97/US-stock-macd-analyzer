@@ -689,6 +689,16 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--keep-all",
+        action="store_true",
+        help=(
+            "For --universe broad: store every listing, not only the --top-n "
+            "kept. The market file still lists the top-n; instruments/"
+            "all_listed.txt lists everything, which scripts/pit_universe.py "
+            "needs to rank each month with only the data known then"
+        ),
+    )
+    parser.add_argument(
         "--limit", type=int, default=None,
         help="Only take the first N symbols (for a quick smoke test)",
     )
@@ -757,6 +767,7 @@ def main() -> int:
                 ", ".join(sorted(missing)),
             )
 
+        everything = frames
         if args.universe == "broad" and args.top_n:
             # Benchmarks are held out of the ranking: they are ETFs and would
             # otherwise occupy top slots meant for tradable names.
@@ -769,10 +780,15 @@ def main() -> int:
                 **held_out,
             }
 
-        write_csvs(frames, source_dir)
+        write_csvs(everything if args.keep_all else frames, source_dir)
         write_instruments(
             frames, pairs + BENCHMARKS, qlib_dir, benchmark_symbols, market_name
         )
+        if args.keep_all and everything is not frames:
+            # Written last, so all.txt names everything the store holds.
+            write_instruments(
+                everything, pairs + BENCHMARKS, qlib_dir, benchmark_symbols, "all_listed"
+            )
 
     if args.steps in ("all", "dump"):
         if not source_dir.is_dir() or not any(source_dir.glob("*.csv")):

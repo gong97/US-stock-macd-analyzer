@@ -218,34 +218,68 @@ $builds = @(
 if (-not $SkipBroad) {
     # --pause: Yahoo throttles a run of several thousand symbols and reports
     # it as "possibly delisted"; the coverage check then fails the build.
-    $builds += @{ Label = "broad"; Arguments = "--universe broad --top-n 3000 --pause 2 --source-dir `"$(Join-Path $sourceRoot 'us_source_broad')`"" }
+    # --keep-all: the download already covers every listing; storing all of
+    # it is what lets scripts/pit_universe.py rank each month with only the
+    # data known then. The broad market file still lists the top 3000.
+    $builds += @{ Label = "broad"; Arguments = "--universe broad --top-n 3000 --keep-all --pause 2 --source-dir `"$(Join-Path $sourceRoot 'us_source_broad')`"" }
 }
 
 $exitCode = 0
+$broadOk = $false
 foreach ($build in $builds) {
     Invoke-Build -Label $build.Label -Arguments $build.Arguments
     if ($script:LastBuildExit -ne 0 -and $exitCode -eq 0) { $exitCode = $script:LastBuildExit }
+    if ($build.Label -eq "broad" -and $script:LastBuildExit -eq 0) { $broadOk = $true }
+}
+
+# One Python step after the builds, with the same stderr handling as
+# Invoke-Build. A failure fails the task, so the next start retries it.
+function Invoke-Step {
+    param([string]$Label, [string]$Script, [string]$Arguments = "")
+
+    Write-Log "[$Label] running"
+    $stepStarted = Get-Date
+    $previousEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $path = Join-Path $RepoRoot $Script
+    cmd /c "`"$Python`" `"$path`" $Arguments >> `"$LogFile`" 2>&1" | Out-Null
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previousEap
+    $seconds = [math]::Round(((Get-Date) - $stepStarted).TotalSeconds)
+    if ($code -ne 0) {
+        Write-Log "[$Label] FAILED (exit $code) after ${seconds}s" "ERROR"
+        if ($script:exitCode -eq 0) { $script:exitCode = $code }
+    } else {
+        Write-Log "[$Label] OK in ${seconds}s"
+    }
+    $script:LastStepExit = $code
+}
+
+$qlibDir = Join-Path $env:USERPROFILE ".qlib\qlib_data\us_data"
+
+# Point-in-time membership (instruments/broad_pit.txt) from the full store the
+# broad build just wrote. Needs a successful broad build.
+$pitOk = $false
+if ($broadOk) {
+    $pitArgs = "--source-dir `"$(Join-Path $sourceRoot 'us_source_broad')`" --qlib-dir `"$qlibDir`" --summary `"`""
+    Invoke-Step -Label "pit" -Script "scripts\pit_universe.py" -Arguments $pitArgs
+    $pitOk = ($script:LastStepExit -eq 0)
 }
 
 # Forward price archive (us_forward_archive.py). The forward reviews in the
 # research ledger read prices from it, not from the store rebuilt above, which
 # drops names that delist or leave the top 3000. It downloads its frozen lists
-# by name, so it runs even when a build failed; a failure of its own fails the
-# task, so the next start retries it.
-Write-Log "[archive] updating"
-$archiveStarted = Get-Date
-$previousEap = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-$archivePath = Join-Path $RepoRoot "us_forward_archive.py"
-cmd /c "`"$Python`" `"$archivePath`" >> `"$LogFile`" 2>&1" | Out-Null
-$archiveExit = $LASTEXITCODE
-$ErrorActionPreference = $previousEap
-$archiveSeconds = [math]::Round(((Get-Date) - $archiveStarted).TotalSeconds)
-if ($archiveExit -ne 0) {
-    Write-Log "[archive] FAILED (exit $archiveExit) after ${archiveSeconds}s" "ERROR"
-    if ($exitCode -eq 0) { $exitCode = $archiveExit }
-} else {
-    Write-Log "[archive] OK in ${archiveSeconds}s"
+# by name, so it runs even when a build failed.
+Invoke-Step -Label "archive" -Script "us_forward_archive.py"
+
+# Small/mid-cap ML ranking for the daily report (us_ml_publish.py): retrains
+# on broad_pit, scores the latest session, uploads to the release us-ml-latest.
+# Only on a fresh broad build and membership; otherwise the release keeps last
+# week's file and the report flags it stale after 10 days.
+if ($pitOk) {
+    Invoke-Step -Label "ml" -Script "us_ml_publish.py"
+} elseif (-not $SkipBroad) {
+    Write-Log "[ml] skipped: no fresh broad build or broad_pit this run" "ERROR"
 }
 
 $elapsed = ((Get-Date) - $started).TotalSeconds

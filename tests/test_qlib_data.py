@@ -404,3 +404,38 @@ def test_pause_between_batches_is_applied() -> None:
         )
 
     assert any(call.args and call.args[0] == 2.5 for call in sleep.call_args_list)
+
+
+# ── --keep-all ────────────────────────────────────────────────────────────────
+
+
+def test_keep_all_stores_every_listing_but_lists_only_the_top_n(tmp_path: Path, monkeypatch) -> None:
+    """scripts/pit_universe.py ranks each month from the full store, so broad
+    must not decide which names get stored."""
+    import sys
+
+    names = [f"S{i}" for i in range(5)]
+    monkeypatch.setattr(pipeline, "fetch_broad_universe", lambda: [(n, n) for n in names])
+
+    def fake_fetch(symbols, **kw):
+        out = {}
+        for i, s in enumerate(symbols):
+            f = _frame(days=600).copy()
+            f["Volume"] = f["Volume"] * (i + 1)       # S4 most liquid
+            out[s] = f
+        return out
+
+    monkeypatch.setattr(pipeline, "fetch_prices", fake_fetch)
+    monkeypatch.setattr(sys, "argv", [
+        "us_qlib_data.py", "--steps", "fetch", "--universe", "broad", "--top-n", "2",
+        "--keep-all", "--qlib-dir", str(tmp_path / "q"), "--source-dir", str(tmp_path / "src"),
+    ])
+    assert pipeline.main() == 0
+
+    stored = {p.stem for p in (tmp_path / "src").glob("*.csv")}
+    assert set(names) <= stored
+    inst = tmp_path / "q" / "instruments"
+    broad = {l.split("\t")[0] for l in (inst / "broad.txt").read_text().splitlines() if l}
+    listed = {l.split("\t")[0] for l in (inst / "all_listed.txt").read_text().splitlines() if l}
+    assert broad == {"S3", "S4"}
+    assert listed == set(names)

@@ -22,6 +22,11 @@ gives mean Rank IC +0.0589, t +5.80, 9/9 windows
 selection did not create the signal. Survivorship remains (delisted names
 cannot be downloaded), the S&P 500 is still about zero (+0.0005, t +0.06), and
 the signal fades in recent windows (PIT halves +0.0825 / +0.0400).
+Caveat found 2026-10-06: the point-in-time $5 rule reads adjusted closes,
+which later reverse splits inflate, so some collapsed penny stocks got in
+(FFAI: adjusted 250-day median $55.50, last close $1.23). Part of PIT's lead
+over the control may come from them; until the rule is rebuilt from split
+history, the control (+0.0307, t +4.39) is the safer figure.
 
 | configuration | training universe | scored on | mean Rank IC | t | positive windows | August (1000 trees) |
 |---|---|---|---:|---:|---|---|
