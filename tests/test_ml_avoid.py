@@ -22,10 +22,11 @@ BOTTOM = [
 ]
 
 
-def _publish(tmp_path: Path, as_of: str = "2026-10-02") -> Path:
+def _publish(tmp_path: Path, as_of: str = "2026-10-02", trained_through: str | None = "2026-09-17") -> Path:
     meta = tmp_path / "us_ml_smallmid.meta.json"
     meta.write_text(json.dumps({
-        "as_of": as_of, "names": 2410, "list_min_close": 10.0, "bottom": BOTTOM,
+        "as_of": as_of, "trained_through": trained_through,
+        "names": 2410, "list_min_close": 10.0, "bottom": BOTTOM,
         "evidence": "Weak reference, never scored.",
     }), encoding="utf-8")
     return meta
@@ -119,3 +120,14 @@ def test_email_shows_the_list_and_attaches_no_csv(tmp_path: Path) -> None:
     assert not any(n and n.endswith(".csv") for n in names)
     assert "Small/Mid-Cap ML Bottom 10 (weak reference)" in html
     assert "AAA Corp" in html and "squeeze risk" in html
+
+
+def test_fresh_ranking_from_an_old_model_is_not_shown(tmp_path: Path) -> None:
+    """Prediction freshness is not training freshness (outside review 2026-10-06)."""
+    for trained in ("2025-11-09", None):
+        info = load_avoid(str(_publish(tmp_path, trained_through=trained)), today=date(2026, 10, 6))
+        assert info["status"] == "stale" and info["stale_reason"] == "model"
+        text = " ".join(format_avoid_lines(info))
+        assert "trained only through" in text and "AAA" not in text
+    ok = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
+    assert ok["status"] == "ok" and ok["training_lag_days"] == 15

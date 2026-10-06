@@ -30,6 +30,11 @@ logger = logging.getLogger(__name__)
 
 # Published weekly; a little over a week of slack for a missed Saturday run.
 MAX_AGE_DAYS = int(os.environ.get("US_ML_AVOID_MAX_AGE_DAYS", "10"))
+# Training freshness, checked separately: a fresh ranking can come from a model
+# that stopped learning long ago (us_train_qlib_model.py's defaults train to
+# about 330 days back). us_ml_publish.py retrains every run to 12 sessions
+# before the ranking date, so a wider gap means that has changed.
+MAX_TRAINING_LAG_DAYS = 30
 # Flags. Short interest this high, or this many days to cover, is where squeezes
 # start; a holding period of 10 sessions spans about 14 calendar days; below
 # this average daily dollar volume a position is hard to get out of.
@@ -62,8 +67,21 @@ def load_avoid(path: str | None = None, today: date | None = None) -> dict | Non
         return {"status": "missing", "detail": f"unreadable file ({exc})"}
 
     age = ((today or date.today()) - as_of).days
+    try:
+        lag = (as_of - date.fromisoformat(meta["trained_through"])).days
+    except (KeyError, TypeError, ValueError):
+        lag = None                       # unknown counts as too old
+    if age > MAX_AGE_DAYS:
+        status, reason = "stale", "ranking"
+    elif lag is None or lag > MAX_TRAINING_LAG_DAYS:
+        status, reason = "stale", "model"
+    else:
+        status, reason = "ok", None
     return {
-        "status": "stale" if age > MAX_AGE_DAYS else "ok",
+        "status": status,
+        "stale_reason": reason,
+        "trained_through": meta.get("trained_through"),
+        "training_lag_days": lag,
         "as_of": meta["as_of"],
         "age_days": age,
         "names": meta.get("names"),
@@ -228,6 +246,10 @@ def describe_avoid(info: dict) -> str:
     """The section's lead sentence, shared by the HTML and plain-text versions."""
     if info["status"] == "missing":
         return f"Unavailable today ({info['detail']})."
+    if info["status"] == "stale" and info.get("stale_reason") == "model":
+        return (f"Not shown: the ranking of {info['as_of']} came from a model trained only through "
+                f"{info.get('trained_through') or 'an unknown date'}; us_ml_publish.py should retrain "
+                "every week, so check the local task.")
     if info["status"] == "stale":
         return (f"Not shown: the ranking is from {info['as_of']}, {info['age_days']} days old "
                 "(refreshed weekly by the local task, which may have missed a run).")
