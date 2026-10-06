@@ -151,3 +151,40 @@ def test_sell_triggers_use_only_known_bars(cases) -> None:
                     "disappears when the data stops there"
                 )
     assert fired > 0, "fixture produced no sell triggers; the test checks nothing"
+
+
+def test_a_buy_trigger_once_issued_is_never_rewritten(cases) -> None:
+    """Outside review 2026-10-06: ma_cross was searched over the whole range
+    before candle_break, so a candle_break shown on day 160 was replaced by a
+    ma_cross on day 165 once that day arrived. The day-by-day report must
+    never take back a buy it has already shown."""
+    checked = 0
+    for df, bulls, _ in cases:
+        for bull in bulls:
+            first = None
+            for t in range(bull.confirm_idx, min(bull.price_idx_2 + 60, len(df))):
+                sig = detect_buy_signal(_upto(df, t), bull)
+                if sig.trigger_idx is None:
+                    continue
+                now = (sig.trigger_type, sig.trigger_idx)
+                if first is None:
+                    first = now
+                    checked += 1
+                assert now == first, (
+                    f"{df.attrs['ticker']}: buy shown as {first} was rewritten to {now} on bar {t}"
+                )
+    assert checked > 0
+
+
+def test_sell_triggers_once_issued_stay_issued(cases) -> None:
+    checked = 0
+    for df, _, bears in cases:
+        for bear in bears:
+            seen: set = set()
+            for t in range(bear.confirm_idx, min(bear.price_idx_2 + 60, len(df))):
+                now = {(s.trigger_type, s.trigger_idx)
+                       for s in detect_sell_signal(_upto(df, t), bear) if s.trigger_idx is not None}
+                assert seen <= now, f"{df.attrs['ticker']}: sell triggers {seen - now} vanished on bar {t}"
+                checked += len(now - seen)
+                seen = now
+    assert checked > 0

@@ -675,41 +675,35 @@ def detect_buy_signal(
     if not (price_proximity_ok and rsi_ok and volume_ok):
         return build_signal(False, "prereq_failed")
 
-    confirm = _confirmation_idx(bullish)
-    scan_end = min(trough2 + 60, len(df))
-    for idx in range(confirm, scan_end):
-        if "sma5" not in df.columns or "sma10" not in df.columns:
-            break
-
-        close = df["close"].iloc[idx]
-        sma5 = df["sma5"].iloc[idx]
-        sma10 = df["sma10"].iloc[idx]
-        if (
-            pd.notna(close)
-            and pd.notna(sma5)
-            and pd.notna(sma10)
-            and close > sma5
-            and close > sma10
-        ):
-            return build_signal(True, "ma_cross", idx)
-
+    # One pass in time order, earliest trigger wins; ma_cross only takes
+    # precedence when both fire on the same bar. Searching all bars for
+    # ma_cross before looking at candle_break (as this did until 2026-10-06)
+    # let a later ma_cross replace a candle_break the report had already
+    # shown -- a buy taken back after the fact.
+    #
     # The first bullish candle may precede confirmation (its high is known
     # when it closes); only the break above that high has to come after.
-    first_bullish_idx: int | None = None
+    confirm = _confirmation_idx(bullish)
+    scan_end = min(trough2 + 60, len(df))
+    has_smas = "sma5" in df.columns and "sma10" in df.columns
+    first_bullish_high: float | None = None
     for idx in range(trough2 + 1, scan_end):
         close = df["close"].iloc[idx]
-        open_price = df["open"].iloc[idx]
-        if pd.notna(close) and pd.notna(open_price) and close > open_price:
-            first_bullish_idx = idx
-            break
+        if idx >= confirm and pd.notna(close):
+            if has_smas:
+                sma5 = df["sma5"].iloc[idx]
+                sma10 = df["sma10"].iloc[idx]
+                if pd.notna(sma5) and pd.notna(sma10) and close > sma5 and close > sma10:
+                    return build_signal(True, "ma_cross", idx)
+            if first_bullish_high is not None and close > first_bullish_high:
+                return build_signal(True, "candle_break", idx)
 
-    if first_bullish_idx is not None:
-        first_bullish_high = df["high"].iloc[first_bullish_idx]
-        if pd.notna(first_bullish_high):
-            for idx in range(max(first_bullish_idx + 1, confirm), scan_end):
-                close = df["close"].iloc[idx]
-                if pd.notna(close) and close > first_bullish_high:
-                    return build_signal(True, "candle_break", idx)
+        # Recorded after the checks, so the break must come on a later bar.
+        if first_bullish_high is None:
+            open_price = df["open"].iloc[idx]
+            high = df["high"].iloc[idx]
+            if pd.notna(close) and pd.notna(open_price) and close > open_price and pd.notna(high):
+                first_bullish_high = float(high)
 
     return build_signal(True, "pending")
 
