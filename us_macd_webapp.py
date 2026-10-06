@@ -589,12 +589,6 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
                 if result.get("market_corr")
                 else None,
                 "earnings_warning": bool(result.get("earnings_warning")),
-                "ml_rank": (
-                    f"{result['ml_rank']:.0%}"
-                    if isinstance(result.get("ml_rank"), (int, float))
-                    else None
-                ),
-                "ml_rank_label": result.get("ml_rank_label"),
                 "confluence": (result.get("confluence") or {}).get("strength"),
                 "confluence_note": (result.get("confluence") or {}).get("note"),
                 "weekly_phrase": weekly_phrase(result["weekly"])
@@ -649,7 +643,6 @@ def build_email_body_lines(
     market_trend: dict | None = None,
     funnel: dict | None = None,
     exposure: dict | None = None,
-    ml_notice: str | None = None,
     insider: dict | None = None,
     ml_avoid: dict | None = None,
 ) -> list[str]:
@@ -662,8 +655,6 @@ def build_email_body_lines(
         f" | MACD buy: {summary['buy_triggered']}"
         f" | MACD sell: {summary['sell_triggered']} (MACD: reference only)",
     ]
-    if ml_notice:
-        lines.append(ml_notice)
     lines.append("")
 
     if market_trend:
@@ -750,7 +741,6 @@ def _build_email_body(
     chart_paths: list[str] | None = None,
     market_trend: dict | None = None,
     funnel: dict | None = None,
-    ml_notice: str | None = None,
     insider: dict | None = None,
     ml_avoid: dict | None = None,
 ) -> str:
@@ -765,7 +755,6 @@ def _build_email_body(
         market_trend=market_trend,
         funnel=funnel,
         exposure=exposure,
-        ml_notice=ml_notice,
         insider=insider,
         ml_avoid=ml_avoid,
     )
@@ -780,7 +769,6 @@ def _build_email_body(
         divergence_items=build_divergence_items(results),
         generated_on=f"{datetime.now().strftime('%Y-%m-%d %H:%M')} | run {run_id}",
         attachments=attachments,
-        ml_notice=ml_notice,
         insider=insider,
         ml_avoid=ml_avoid,
     )
@@ -793,7 +781,6 @@ def send_email_report(
     chart_paths: list[str] | None = None,
     market_trend: dict | None = None,
     funnel: dict | None = None,
-    ml_notice: str | None = None,
     insider: dict | None = None,
     ml_avoid: dict | None = None,
 ) -> None:
@@ -832,7 +819,6 @@ def send_email_report(
                 market_trend=market_trend,
                 funnel=funnel,
                 exposure=summarize_market_correlation(results),
-                ml_notice=ml_notice,
                 insider=insider,
                 ml_avoid=ml_avoid,
             )
@@ -845,7 +831,6 @@ def send_email_report(
             chart_paths=chart_paths,
             market_trend=market_trend,
             funnel=funnel,
-            ml_notice=ml_notice,
             insider=insider,
             ml_avoid=ml_avoid,
         ),
@@ -900,58 +885,6 @@ def send_email_report(
             except OSError:
                 logger.warning("send_email_report: failed to remove temp PDF %s", pdf_report_path)
 
-
-def enrich_with_ml_ranks(results: list[dict]) -> str | None:
-    """Attach the model's cross-sectional rank, in place (a weak reference, never scored).
-
-    Separate from enrich_results because this is a batch operation: one file
-    read, ranked across the whole prediction universe at once, rather than
-    per-ticker work.
-
-    Entirely optional. With no trained model the report is unchanged except
-    that ml_status reads "ml_unavailable", which is the honest description --
-    not an error, just no opinion.
-
-    Returns the report line describing the overlay's state (None when it is
-    off). When it was switched on but could not apply -- stale, missing,
-    unreadable -- the per-ticker rows look exactly as they do with it off, so
-    this line is the only place the reader learns it failed.
-    """
-    from us_qlib_predictor import (
-        describe_ml_status,
-        describe_rank,
-        get_ml_overlay,
-    )
-
-    tickers = [r["ticker"] for r in results if r.get("ticker") and not r.get("error")]
-    if not tickers:
-        return None
-
-    try:
-        ranks, ml_status = get_ml_overlay(tickers)
-    except Exception as exc:
-        logger.warning("ML ranking failed: %s", exc)
-        ranks, ml_status = {}, {"state": "error", "detail": str(exc), "as_of": None}
-
-    if ranks:
-        logger.info("ML ranks available for %d/%d tickers", len(ranks), len(tickers))
-    else:
-        logger.info("no ML ranks this run; signals stay technical-only")
-
-    # A weak reference only: the rank is shown and never changes a score or a
-    # label. It has no measured edge on large caps (S&P 500 Rank IC +0.0005 on
-    # the point-in-time re-test), which is all the report's own tickers are.
-    for result in results:
-        if result.get("error"):
-            continue
-        rank = ranks.get(result.get("ticker", ""))
-        result["ml_rank"] = rank
-        result["ml_rank_label"] = describe_rank(rank)
-
-    notice = describe_ml_status(ml_status)
-    if notice:
-        logger.info(notice)
-    return notice
 
 
 def enrich_results(
@@ -1103,7 +1036,6 @@ def _run_report_now() -> None:
     )
 
     enrich_results(results)
-    ml_notice = enrich_with_ml_ranks(results)
 
     # Market trend is a nice-to-have: a failure here must not cost us the
     # per-ticker report, which is the part that actually drives decisions.
@@ -1147,7 +1079,6 @@ def _run_report_now() -> None:
         chart_paths=chart_paths,
         market_trend=market_trend,
         funnel=funnel,
-        ml_notice=ml_notice,
         insider=insider,
         ml_avoid=ml_avoid,
     )

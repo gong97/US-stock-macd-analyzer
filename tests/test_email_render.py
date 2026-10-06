@@ -268,35 +268,3 @@ def test_render_email_html_works_with_no_data() -> None:
     html = render_email_html(body_lines=[], ticker_rows=[])
     assert html.startswith("<div")
     assert html.endswith("</div>")
-
-
-# ── ML overlay notice ─────────────────────────────────────────────────────────
-
-
-def test_failed_ml_overlay_is_shown_prominently() -> None:
-    """Switched on but not applied: the rows look as if it were off, so this is the only trace."""
-    from us_email_render import render_email_html
-
-    notice = "ML overlay NOT APPLIED (stale): predictions end 2026-08-08, 51 days ago (limit 30)"
-    html_out = render_email_html([], [], summary={"total": 1}, ml_notice=notice)
-
-    assert "NOT APPLIED" in html_out
-    assert "font-weight:700" in html_out.split("NOT APPLIED")[0].rsplit("<div", 1)[-1]
-
-
-def test_no_ml_notice_when_overlay_is_off() -> None:
-    from us_email_render import render_email_html
-
-    assert "ML overlay" not in render_email_html([], [], summary={"total": 1})
-
-
-def test_plain_text_body_carries_the_ml_notice() -> None:
-    from us_macd_webapp import build_email_body_lines, build_report_summary
-
-    notice = "ML overlay NOT APPLIED (missing): pred_broad.pkl does not exist"
-    lines = build_email_body_lines([], "run", build_report_summary([]), ml_notice=notice)
-    assert notice in lines[:6]
-    assert not any(
-        "ML overlay" in line
-        for line in build_email_body_lines([], "run", build_report_summary([]))
-    )

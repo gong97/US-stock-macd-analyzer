@@ -134,23 +134,6 @@ def render_summary_html(summary: dict, generated_on: str) -> str:
     )
 
 
-def render_ml_notice_html(notice: str | None) -> str:
-    """The ML overlay's state, directly under the counters.
-
-    A failure is coloured because it is the only visible trace of it: with the
-    overlay switched on but not applied, every ticker row renders exactly as
-    it does with the overlay off.
-    """
-    if not notice:
-        return ""
-    failed = "NOT APPLIED" in notice
-    color = _NEG if failed else _MUTED
-    weight = "700" if failed else "400"
-    return (
-        f'<div style="color:{color};font-size:12px;font-weight:{weight};'
-        f'margin:2px 0 10px;">{html.escape(notice)}</div>'
-    )
-
 
 def render_market_trend_html(trend: dict | None) -> str:
     """Market trend panel, leading with the divergence conclusion.
@@ -410,9 +393,8 @@ def render_ticker_row_html(row: dict) -> str:
             f'Patterns: {html.escape(", ".join(row["patterns"]))}</div>'
         )
 
-    # Everything else: kept in full, but small enough not to compete. The ML
-    # rank is shown as a rank; its confirm/doubt verdicts were defined against
-    # the retired composite score, so they are not shown.
+    # Everything else: kept in full, but small enough not to compete. No ML
+    # here: the model has no edge on these large caps (removed 2026-10-06).
     rest = []
     # The weekly confluence only qualifies the MACD signal (a continuation or a
     # counter-trend bounce), so it goes wherever the signal goes.
@@ -425,8 +407,6 @@ def render_ticker_row_html(row: dict) -> str:
     elif confluence == "conflicting":
         macd += ", weekly conflicts"
     rest.append(macd)
-    if row.get("ml_rank_label") and row.get("ml_rank_label") != "n/a":
-        rest.append(f'ML rank: {row["ml_rank_label"]} ({row.get("ml_rank", "")})')
     if row.get("weekly_phrase"):
         rest.append(f'Weekly: {row["weekly_phrase"]}')
     if row.get("relative_volume") is not None:
@@ -455,7 +435,6 @@ def render_email_html(
     divergence_items: list[dict] | None = None,
     generated_on: str = "",
     attachments: list[str] | None = None,
-    ml_notice: str | None = None,
     insider: dict | None = None,
     ml_avoid: dict | None = None,
 ) -> str:
@@ -491,7 +470,6 @@ def render_email_html(
 
     head_html = (
         render_summary_html(summary or {}, generated_on)
-        + render_ml_notice_html(ml_notice)
         + render_market_trend_html(market_trend)
         + render_divergence_list_html(divergence_items or [])
         + render_insider_buys_html(insider)

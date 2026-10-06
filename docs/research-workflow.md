@@ -336,9 +336,9 @@ say which ones need re-examining and which do not.
 
 **3. A change to how the report reads.** Often the finding is not "add a
 signal" but "this signal belongs on a different layer of the report". Here:
-the ML overlay is off by default and warns when pointed at the S&P 500
-(`us_qlib_predictor.py`), and when it is on but not applied, the report says
-so instead of looking like it was never enabled.
+the ML model has no edge on the report's large caps, so it was taken off them
+entirely (2026-10-06) and only feeds the small/mid-cap bottom-10 section,
+which says so when its file is missing, stale or from an old model.
 
 ---
 

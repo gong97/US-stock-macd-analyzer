@@ -367,63 +367,27 @@ Features, label, universe, LGB parameters and the IC computation are imported
 from `us_train_qlib_model.py` rather than reimplemented, so the two cannot
 drift apart.
 
-### ML confirmation in the daily report
+### ML in the daily report: small/mid-cap bottom 10
 
-> **Off by default, and not validated for the S&P 500.** Walk-forward over nine
-> windows, at the 60 trees production uses, measured Rank IC **+0.007 (t=1.09,
-> 5/9 windows positive)** on the S&P 500 against **+0.029 (t=4.57, 8/9)** on the
-> broad 3,000-name universe — the same nine models, differing only in which
-> names were scored. The paired difference is significant (t=4.15). Enable it only if you are trading the
-> broad universe. See [docs/ml-findings.md](docs/ml-findings.md).
-> New hypotheses start with [docs/research-workflow.md](docs/research-workflow.md)
-> and `python scripts/ledger.py check <words>`.
+The model has no edge on the S&P 500 (point-in-time re-test: Rank IC +0.0005),
+so the report's own tickers, all large caps, get no ML at all. Its edge sits in
+the bottom tail of small and mid caps (docs/ml-findings.md, "Where the edge
+sits"), so its one output is a weekly list:
 
-`us_qlib_predictor.py` reads the trained model's predictions and turns them
-into cross-sectional percentile ranks; `apply_ml_confirmation` in
-`signal_detector.py` lets that rank adjust a technical signal by one point:
-top quintile confirms, bottom quintile downgrades, the middle 60% is left
-alone.
+- `us_ml_publish.py` runs in the Saturday task (`scripts/rebuild_qlib_data.ps1`):
+  retrains on the point-in-time universe to 12 sessions before the latest
+  session, ranks small and mid caps outside the S&P 500, takes the 10
+  lowest-ranked with a close of at least $10, and uploads the list to the
+  release `us-ml-latest`.
+- The daily report downloads it (`US_ML_AVOID_PATH`) and shows
+  "Small/Mid-Cap ML Bottom 10 (weak reference)" with live market data for a
+  short decision. Never scored. Hidden, with the reason, when the file is
+  missing, older than 10 days, or from a model trained more than 30 days
+  before its ranking date.
+- Forward review registered (`ml-avoid-forward`, first look 2027-01).
 
-> **Since 2026-09-29 the report shows only the rank.** The six-skill composite
-> score that the model adjusts tested as having no edge on US large caps
-> (`scripts/skill_eval.py`), so the report no longer sorts or labels by it, and
-> the confirm/doubt verdicts built on it are not shown. Tickers appear in
-> watchlist order; the one six-skill verdict kept is the skill-4 "Extreme
-> Danger" flag, which tested effective.
-
-Two rules bound what the model is allowed to do:
-
-- **It cannot create a signal.** A composite score of 0 stays 0 no matter how
-  highly ranked the name is. A cross-sectional rank always has a top quintile,
-  including on days when nothing is worth buying — without this rule the
-  report would surface five names every day regardless of the tape.
-- **Danger overrides it.** High relative volume in a high zone blocks the
-  trade, and a model that never saw that risk does not get to overrule it.
-
-Ranks are computed over the model's full prediction universe, not just the
-watchlist: the model was trained to rank 3,000 names, so a percentile taken
-over 20 tickers is a different statistic than the one it learned.
-
-**Enabling it requires setting `US_QLIB_PRED_PATH` explicitly.** It previously
-defaulted to `pred_broad.pkl`, which meant a leftover file switched the overlay
-on by itself — including on the S&P 500. An overlay that activates silently on
-a universe where it does not work is worse than none, because the report looks
-identical either way.
-
-```bash
-# refresh predictions (writes pred_broad.pkl and pred_broad.meta.json)
-python us_train_qlib_model.py --market broad --eval-market sp500 \
-    --output pred_broad.pkl
-
-# enable the overlay for a run
-US_QLIB_PRED_PATH=pred_broad.pkl python us_macd_webapp.py --run-report-now
-```
-
-Training writes a `.meta.json` sidecar recording the universe the model was
-validated on; the predictor reads it and warns when the configuration did not
-validate. Unset, or with a file older than `ML_MAX_PRED_AGE_DAYS` (30), the
-report runs technical-only and reports `ml_unavailable` — the honest
-description, not an error.
+The large-cap overlay this replaced (`us_qlib_predictor.py`, confirm/downgrade
+by rank) was removed on 2026-10-06.
 
 **Why large caps are harder, and why tuning will not fix it:** heavy
 institutional participation means efficient pricing, which means less

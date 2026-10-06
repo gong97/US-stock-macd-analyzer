@@ -8,8 +8,9 @@ trees). Per-window data: `walkforward_60trees_broad_vs_sp500.json` and
 ## Summary
 
 The Qlib/Alpha158 model produces a real cross-sectional signal on a broad US
-universe and **no usable signal on the S&P 500**. The overlay is therefore off
-by default and must be enabled deliberately via `US_QLIB_PRED_PATH`.
+universe and **no usable signal on the S&P 500**. So the report gives large caps
+no ML at all; since 2026-10-06 the model's only output is the weekly small/mid-cap
+bottom-10 list (`us_ml_publish.py`, "Where the edge sits" below).
 
 **Point-in-time re-test, 2026-10-05: the broad signal survives.** The broad
 universe is today's top 3000 by last-year dollar volume, projected back to
