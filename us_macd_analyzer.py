@@ -115,46 +115,6 @@ class SkillsResult:
 
 
 @dataclass
-class Trade:
-    """A single simulated trade produced by the backtester."""
-
-    ticker: str
-    entry_bar: int
-    entry_date: str
-    entry_price: float
-    exit_bar: int
-    exit_date: str
-    exit_price: float
-    gross_return_pct: float
-    net_return_pct: float           # After commission + slippage
-    hold_days: int
-    trigger_type: str
-
-
-@dataclass
-class BacktestMetrics:
-    """Aggregate performance metrics from a backtest run."""
-
-    total_trades: int
-    win_rate: float
-    total_return: float
-    annualized_return: float
-    avg_return: float
-    median_return: float
-    std_return: float
-    max_win: float
-    max_loss: float
-    avg_win: float
-    avg_loss: float
-    profit_factor: float
-    avg_hold_days: float
-    max_drawdown: float
-    sharpe_ratio: float
-    calmar_ratio: float
-    expectancy: float
-
-
-@dataclass
 class SmtpConfig:
     """SMTP credentials and recipient list for email reporting."""
 
@@ -1250,22 +1210,6 @@ def analyze_ticker(
     buy_signal = detect_buy_signal(df, bullish) if bullish is not None else None
     sell_signals = detect_sell_signal(df, bearish) if bearish is not None else []
     earnings_warning = check_earnings_warning(ticker, date.today())
-
-    # Integrate the backtester so each ticker result carries performance metrics.
-    from backtester import run_backtest
-
-    trades, metrics, _ = run_backtest(
-        df,
-        [buy_signal] if buy_signal is not None else [],
-        sell_signals,
-        initial_capital=100_000.0,
-        commission=0.0,
-        slippage=0.0005,
-        signal_delay=1,
-        max_hold_days=60,
-    )
-    result["backtest_metrics"] = asdict(metrics)
-    result["backtest_trades"] = [asdict(trade) for trade in trades]
 
     # The score is retired from the report (see signal_detector) and no longer
     # gates the ML rank; it stays in skills for research. Its buy labels are not

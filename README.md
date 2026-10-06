@@ -150,7 +150,6 @@ retention, so a surprising report can be inspected after the fact.
 | `fetch_us_quote.py` | Live quote and fundamentals snapshot for the valuation prompt |
 | `build_valuation_summary.py` | Collates archived reports into `reports/summary.md` |
 | `save_valuation_report.py` / `send_valuation_email.py` | Valuation report archiving and email |
-| `backtester.py` | Backtesting engine and report export |
 | `tickers.txt` | MACD watchlist |
 | `us_valuation_tickers.txt` | Valuation rotation list, one ticker valued per weekday |
 | `webapp/` | Static frontend files |

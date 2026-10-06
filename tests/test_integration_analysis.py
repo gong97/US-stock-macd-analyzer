@@ -61,10 +61,9 @@ def test_run_analysis_with_mocked_yfinance_returns_expected_structure(tmp_path) 
     assert result["chart_url"] is not None
     assert result["error"] is None
     assert result["earnings_warning"] in (True, False)
-    assert "backtest_metrics" in result
-    assert isinstance(result["backtest_metrics"], dict)
-    assert "backtest_trades" in result
-    assert isinstance(result["backtest_trades"], list)
+    # Removed 2026-10-06: one trade per ticker at most, never shown anywhere.
+    assert "backtest_metrics" not in result
+    assert "backtest_trades" not in result
 
 
 def test_run_report_now_with_mocked_yfinance_and_smtp(tmp_path, monkeypatch) -> None:
