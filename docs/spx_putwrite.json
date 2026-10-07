@@ -1,0 +1,140 @@
+{
+  "vrp": {
+    "months": 440,
+    "first": "1990-01-31",
+    "last": "2026-08-31",
+    "mean_var": 0.01036,
+    "nw_t": 3.53,
+    "months_positive": 0.843,
+    "halves": [
+      0.01457,
+      0.00615
+    ],
+    "vol_points_mean": 4.06,
+    "vol_points_median": 4.65,
+    "worst_months": [
+      [
+        "2020-02-28",
+        -0.7329
+      ],
+      [
+        "2008-09-30",
+        -0.5219
+      ],
+      [
+        "2008-08-29",
+        -0.2523
+      ],
+      [
+        "2008-10-31",
+        -0.2018
+      ],
+      [
+        "2025-03-31",
+        -0.1775
+      ]
+    ],
+    "by_vix_tercile": {
+      "low": {
+        "mean_var": 0.00607,
+        "positive": 0.844,
+        "n": 147
+      },
+      "mid": {
+        "mean_var": 0.01044,
+        "positive": 0.87,
+        "n": 146
+      },
+      "high": {
+        "mean_var": 0.01457,
+        "positive": 0.816,
+        "n": 147
+      }
+    }
+  },
+  "putwrite": {
+    "months": 236,
+    "first": "2007-02",
+    "last": "2026-09",
+    "alpha_monthly": -7e-05,
+    "alpha_annual": -0.0008,
+    "nw_t": -0.06,
+    "beta": 0.602,
+    "halves_alpha_monthly": [
+      0.00105,
+      -0.00097
+    ],
+    "put": {
+      "months": 236,
+      "ann_return": 0.0716,
+      "ann_vol": 0.1074,
+      "sharpe": 0.56,
+      "skew": -1.68,
+      "worst_month": [
+        "2008-10-31",
+        -0.1765
+      ],
+      "max_drawdown": -0.3266,
+      "max_drawdown_peak_trough": [
+        "2008-05-31",
+        "2009-02-28"
+      ],
+      "dd_2008_09": -0.3266,
+      "dd_2020": -0.1981,
+      "dd_2022": -0.1505
+    },
+    "spx_tr": {
+      "months": 236,
+      "ann_return": 0.1096,
+      "ann_vol": 0.1543,
+      "sharpe": 0.66,
+      "skew": -0.56,
+      "worst_month": [
+        "2008-10-31",
+        -0.168
+      ],
+      "max_drawdown": -0.5095,
+      "max_drawdown_peak_trough": [
+        "2007-10-31",
+        "2009-02-28"
+      ],
+      "dd_2008_09": -0.5095,
+      "dd_2020": -0.1957,
+      "dd_2022": -0.2387
+    },
+    "bxm": {
+      "alpha_annual": -0.0141,
+      "nw_t": -1.03,
+      "beta": 0.625,
+      "months": 236,
+      "ann_return": 0.0597,
+      "ann_vol": 0.1097,
+      "sharpe": 0.45,
+      "skew": -1.36,
+      "worst_month": [
+        "2008-10-31",
+        -0.1501
+      ],
+      "max_drawdown": -0.3581,
+      "max_drawdown_peak_trough": [
+        "2008-05-31",
+        "2009-02-28"
+      ],
+      "dd_2008_09": -0.3581,
+      "dd_2020": -0.2133,
+      "dd_2022": -0.1768
+    }
+  },
+  "verdict": {
+    "spx-vrp": {
+      "t": 3.53,
+      "threshold": 2.2414,
+      "pass": true
+    },
+    "spx-putwrite": {
+      "t": -0.06,
+      "threshold": 1.96,
+      "pass": false
+    }
+  }
+}

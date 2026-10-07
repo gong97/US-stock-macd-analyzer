@@ -240,6 +240,9 @@ def main() -> int:
     start = "2007-01"
     put_m = monthly(put[put.index >= "2007-01-01"])
     put_m = put_m[put_m.index > pd.Period(start, "M")]
+    # Month end to month end: drop the current, incomplete month.
+    if put.index[-1] < (put.index[-1] + pd.offsets.BMonthEnd(0)):
+        put_m = put_m[put_m.index < put.index[-1].to_period("M")]
     spx_m = monthly(sptr).reindex(put_m.index)
     bxm_m = monthly(bxm).reindex(put_m.index).dropna()
     # T-bill return over month m: ^IRX at the end of month m-1.
