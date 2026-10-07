@@ -98,6 +98,36 @@ in A and put payoffs in B (conservative for this question). Option prices are
 not observed: the break-even multiple is to be compared with live IV / RV, and
 spreads come on top.
 
+Amendment (2026-10-07, before the real predictions existed)
+-----------------------------------------------------------
+A dry run with scores shuffled within each day (2025-01 ~ 2026-08 cache,
+so no information about the signal) gave the random "list" -0.0145 / -0.0211
+/ -0.0116 at H = 10 / 21 / 42 (t -1.4 to -1.7): the list is drawn from names
+over $10, the percentile is taken among all of U over $5, and the two need
+not share a centre (section 4.3: measure where a statistic sits for random
+samples). The statistic becomes: the listed names' mean percentile minus the
+mean percentile of the whole pool over $10 (the names the list is drawn
+from) that week. Its zero point is 0 for any list drawn at random from the
+pool. Criteria, Holm thresholds and the rest are unchanged; the old
+"minus 0.5" version is reported, not used to decide. The positive control
+compares the old version with -0.183 (which was measured that way).
+
+Second amendment, same sitting, still before the real predictions: 20
+shuffle seeds on that cache put the random list's mean near zero (-0.003 /
+-0.003 / -0.002, so the zero point holds) but the Newey-West t wider than a
+normal (sd 1.13 / 1.09 / 1.25), with one seed at t -3.75 for H = 42: with
+H/5 weeks of overlap and few independent periods, the normal thresholds are
+too loose. The threshold therefore comes from a permutation, the workflow's
+common-shift null: each week's actual list is scored on the returns of the
+week k later (circular over the weeks, one k for all weeks, |k| >= 21 weeks
+> the 60-session feature lookback + the 42-session horizon), every such k
+once. Per k the directional t of both horizons; the family threshold is the
+97.5th percentile of their max, and never below 2.24. Both items are read
+against it (it replaces Holm; the family max already covers two items).
+Keeping each week's real list keeps its persistence and clustering, which a
+within-day shuffle would remove (that null is listed, not used). Criteria
+2 and 3 are unchanged.
+
 Decided in advance
 ------------------
 - At least one item passes -> build a strike screen (separate script, its own
@@ -164,7 +194,8 @@ TESTED = (21, 42)
 CONTROL = 10
 MONEYNESS = (1.00, 0.95, 0.90, 0.85, 0.80)
 RV_DAYS, RV_MIN = 60, 40
-HOLM = {2: (2.2414, 1.96)}
+MIN_THRESHOLD = 2.2414
+K_MIN_WEEKS = 21
 BOOT = 1000
 X_GRID = np.round(np.arange(0.02, 6.0001, 0.01), 2)
 
@@ -316,6 +347,37 @@ def block_boot(n: int, block: int, rng: np.random.Generator) -> np.ndarray:
 
 # --------------------------------------------------------------------------- analysis
 
+def list_t(wk: dict, days: list, lists: list, h: int) -> float:
+    """Directional NW t of (list percentile - pool percentile) when lists[j] is scored on days[j]."""
+    x = []
+    for d, listed in zip(days, lists):
+        if h not in wk[d]:
+            continue
+        p, pool_pct = wk[d][h]
+        got = [n for n in listed if n in p.index]
+        if len(got) >= MIN_LISTED:
+            x.append(float(p[got].mean()) - pool_pct)
+    return -nw_mean_t(np.array(x), math.ceil(h / 5)) if len(x) > 10 else float("nan")
+
+
+def common_shift_null(wk: dict) -> dict:
+    """Each week's real list scored k weeks later (circular, one k for all), every |k| >= K_MIN_WEEKS."""
+    days = sorted(wk)
+    n = len(days)
+    lists = [wk[d]["listed"] for d in days]
+    fam = []
+    for k in range(K_MIN_WEEKS, n - K_MIN_WEEKS + 1):
+        shifted = [lists[(j - k) % n] for j in range(n)]
+        ts = [list_t(wk, days, shifted, h) for h in TESTED]
+        fam.append(np.nanmax(ts))
+    fam = np.array(fam)
+    out = {"draws": int(len(fam)), "weeks": n, "k_min_weeks": K_MIN_WEEKS,
+           "threshold_97_5": round(float(np.nanquantile(fam, 0.975)), 2),
+           "median": round(float(np.nanmedian(fam)), 2), "max": round(float(np.nanmax(fam)), 2)}
+    logger.info("common-shift null: %s", out)
+    return out
+
+
 def analyse() -> int:
     import qlib
     from qlib.constant import REG_US
@@ -351,6 +413,7 @@ def analyse() -> int:
     horizons = (CONTROL, *TESTED)
     rows = {h: [] for h in horizons}
     put_rows = {h: [] for h in TESTED}
+    wk: dict[pd.Timestamp, dict] = {}   # per list day: the list and, per tested H, pool percentiles
     for d in list_days:
         i = pos[d]
         s = scores.loc[d].dropna()
@@ -369,7 +432,11 @@ def analyse() -> int:
             if len(r) < MIN_UNIVERSE or len(got) < MIN_LISTED:
                 continue
             p = r.rank(pct=True) - 0.5
-            rows[h].append({"date": d, "pct": float(p[got].mean()),
+            pool_pct = float(p[[x for x in elig.index if x in r.index]].mean())
+            if h in TESTED:
+                wk.setdefault(d, {"listed": listed})[h] = (p[[x for x in elig.index if x in r.index]], pool_pct)
+            rows[h].append({"date": d, "pct": float(p[got].mean()) - pool_pct,
+                            "pct_minus_half": float(p[got].mean()), "pool_pct": pool_pct,
                             "ret": float(r[got].mean()), "ret_minus_median": float(r[got].mean() - r.median()),
                             "names": len(got)})
             if h in TESTED:
@@ -402,22 +469,21 @@ def analyse() -> int:
             "mean_return_minus_median": round(float(df["ret_minus_median"].mean()), 4),
             "by_year": {str(y): round(float(g["pct"].mean()), 4) for y, g in df.groupby(df.index.year)},
         }
+        tests[h]["pct_minus_half"] = round(float(df["pct_minus_half"].mean()), 4)
+        tests[h]["pool_zero_point"] = round(float(df["pool_pct"].mean()), 4)
         if h == CONTROL:
-            late = df[df.index >= "2025-01-30"]["pct"]
-            tests[h]["control_2025_2026"] = round(float(late.mean()), 4)
+            late = df[df.index >= "2025-01-30"]["pct_minus_half"]
+            tests[h]["control_2025_2026_minus_half"] = round(float(late.mean()), 4)
         logger.info("H=%d: %s", h, tests[h])
 
-    order = sorted(TESTED, key=lambda h: -tests[h]["nw_t"], reverse=True)  # directional t, descending
-    thresholds = HOLM[len(TESTED)]
-    stopped = False
-    for k, h in enumerate(order):
+    null = common_shift_null(wk)
+    thr = max(MIN_THRESHOLD, null["threshold_97_5"])
+    report["A_null"] = null
+    for h in TESTED:
         t = tests[h]
         dir_t = -t["nw_t"]
-        thr = thresholds[k]
-        t_ok = (not stopped) and t["percentile_excess"] < 0 and dir_t >= thr
-        if not t_ok:
-            stopped = True
-        t["holm_threshold"] = thr
+        t_ok = t["percentile_excess"] < 0 and dir_t >= thr
+        t["threshold"] = round(thr, 2)
         t["directional_t"] = round(dir_t, 2)
         t["pass"] = bool(t_ok and t["weeks_negative"] >= 0.60 and all(v < 0 for v in t["halves"]))
     report["A_tests"] = {f"H{h}": tests[h] for h in horizons}
