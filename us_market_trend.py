@@ -46,6 +46,13 @@ _DAILY_WEIGHT = 1.0
 # MACD warmup dominates and the reading is noise.
 _MIN_BARS_MARGIN = 5
 
+# Weekly MACD needs the 52-week lookback plus ~52 weeks of warmup for the
+# 26-week EMA to forget its seed ((25/27)^n: 13% after 26 bars, 2% after 52).
+# Shared with us_macd_weekly so the stock and index views use one rule.
+MIN_WEEKLY_MACD_BARS = 104
+# Daily bars fetched when a weekly MACD is needed: ~160 weekly bars.
+WEEKLY_HISTORY_DAYS = 800
+
 
 def resample_weekly(df_daily: pd.DataFrame) -> pd.DataFrame:
     """Convert daily bars to weekly (W-FRI, last valid trading day of week)."""
@@ -269,17 +276,22 @@ def analyze_market_trend(
     errors: list[dict] = []
 
     for symbol, name in targets:
+        # One long fetch: the weekly MACD needs ~160 weekly bars (52-week
+        # lookback + warmup, see us_macd_weekly._MIN_WEEKLY_BARS); the daily
+        # timeframe keeps its usual window, sliced from the same frame. Until
+        # 2026-10-12 both came from 400 daily bars (~84 weekly).
         try:
-            df_daily = fetch_data(symbol, period=period)
+            df_long = fetch_data(symbol, period=max(period, WEEKLY_HISTORY_DAYS))
         except Exception as exc:
             logger.warning("%s (%s): index fetch failed: %s", symbol, name, exc)
             errors.append({"symbol": symbol, "name": name, "error": str(exc)})
             continue
 
-        if df_daily is None or df_daily.empty:
+        if df_long is None or df_long.empty:
             logger.warning("%s (%s): no index data", symbol, name)
             errors.append({"symbol": symbol, "name": name, "error": "no_data"})
             continue
+        df_daily = df_long.tail(period)
 
         daily = analyze_timeframe(
             df_daily,
@@ -290,14 +302,15 @@ def analyze_market_trend(
             signal_period=signal_period,
         )
 
+        weekly_bars = resample_weekly(df_long)
         weekly = analyze_timeframe(
-            resample_weekly(df_daily),
+            weekly_bars,
             lookback=weekly_lookback,
             window=weekly_window,
             fast=fast,
             slow=slow,
             signal_period=signal_period,
-        )
+        ) if len(weekly_bars) >= MIN_WEEKLY_MACD_BARS else None
 
         if daily is None and weekly is None:
             errors.append({"symbol": symbol, "name": name, "error": "insufficient_data"})

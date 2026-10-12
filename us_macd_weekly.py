@@ -21,7 +21,7 @@ import logging
 import pandas as pd
 
 from us_macd_analyzer import compute_indicators, detect_divergences
-from us_market_trend import resample_weekly
+from us_market_trend import MIN_WEEKLY_MACD_BARS, WEEKLY_HISTORY_DAYS, resample_weekly
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +31,12 @@ logger = logging.getLogger(__name__)
 WEEKLY_LOOKBACK = 52
 WEEKLY_WINDOW = 2
 
-# Minimum weekly bars before the analysis is worth running at all. Below
-# slow + signal the MACD is still in its warmup and says nothing.
-_MIN_WEEKLY_BARS = 40
+# Minimum weekly bars before the analysis is worth running at all (52-week
+# lookback + warmup; rule and numbers in us_market_trend.MIN_WEEKLY_MACD_BARS).
+# Until 2026-10-12 this was 40 and the report fetched 300 daily bars (~63
+# weekly), so the lookback window began where the 26-week EMA's seed still
+# carried ~43% of its value.
+_MIN_WEEKLY_BARS = MIN_WEEKLY_MACD_BARS
 
 
 def analyze_weekly(

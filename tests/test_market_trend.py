@@ -161,7 +161,8 @@ def test_timeframe_phrase_is_ascii_only() -> None:
 
 
 def test_analyze_market_trend_aggregates_and_weights_weekly_higher() -> None:
-    with patch.object(us_market_trend, "fetch_data", return_value=_uptrend(300)):
+    # 800 daily bars (~160 weekly): the weekly MACD needs >= 104 weekly bars.
+    with patch.object(us_market_trend, "fetch_data", return_value=_uptrend(800)):
         trend = analyze_market_trend(indexes=[("SPY", "S&P 500")])
 
     assert len(trend["indexes"]) == 1
@@ -241,3 +242,19 @@ def test_format_lines_include_verdict_and_both_timeframes() -> None:
 def test_format_lines_report_total_failure() -> None:
     trend = {"indexes": [], "overall_score": 0.0, "overall_verdict": "x", "errors": []}
     assert "unavailable" in "\n".join(format_market_trend_lines(trend))
+
+
+def test_weekly_needs_long_history_and_daily_keeps_its_window() -> None:
+    """2026-10-12: one long fetch; weekly needs >= 104 weekly bars, daily uses the last `period` bars."""
+    calls = []
+
+    def fetch(symbol, period=400):
+        calls.append(period)
+        return _uptrend(300)                      # only ~60 weekly bars available
+
+    with patch.object(us_market_trend, "fetch_data", side_effect=fetch):
+        trend = analyze_market_trend(indexes=[("SPY", "S&P 500")])
+
+    assert calls == [us_market_trend.WEEKLY_HISTORY_DAYS]
+    entry = trend["indexes"][0]
+    assert entry["weekly"] is None and entry["daily"] is not None

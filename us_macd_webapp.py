@@ -65,6 +65,7 @@ from us_market_correlation import (
     summarize_market_correlation,
 )
 from us_macd_weekly import (
+    WEEKLY_HISTORY_DAYS,
     analyze_weekly,
     compute_confluence,
     format_weekly_lines,
@@ -920,14 +921,18 @@ def enrich_results(
         if not ticker or result.get("error"):
             continue
 
+        # One long fetch: the weekly MACD needs ~160 weekly bars (see
+        # us_macd_weekly._MIN_WEEKLY_BARS); correlation and patterns keep the
+        # report's usual window, sliced from the same frame.
         try:
-            stock_df = fetch_data(ticker, period=period)
+            long_df = fetch_data(ticker, period=max(period, WEEKLY_HISTORY_DAYS))
         except Exception as exc:
             logger.warning("enrich: fetch failed for %s: %s", ticker, exc)
             continue
 
-        if stock_df is None or stock_df.empty:
+        if long_df is None or long_df.empty:
             continue
+        stock_df = long_df.tail(period)
 
         # Beta of the benchmark against itself carries no information.
         if index_df is not None and ticker != benchmark:
@@ -937,7 +942,7 @@ def enrich_results(
                 logger.warning("enrich: correlation failed for %s: %s", ticker, exc)
 
         try:
-            weekly = analyze_weekly(stock_df)
+            weekly = analyze_weekly(long_df)
             result["weekly"] = weekly
             result["confluence"] = compute_confluence(result, weekly)
         except Exception as exc:

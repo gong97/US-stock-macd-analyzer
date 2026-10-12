@@ -13,7 +13,7 @@ from us_macd_weekly import (
 )
 
 
-def _daily_frame(bars: int = 400, drift: float = 0.0008, seed: int = 7) -> pd.DataFrame:
+def _daily_frame(bars: int = 800, drift: float = 0.0008, seed: int = 7) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     returns = rng.normal(drift, 0.015, bars)
     close = 100 * np.exp(np.cumsum(returns))
@@ -51,10 +51,17 @@ def test_analyze_weekly_returns_expected_shape() -> None:
 
 
 def test_analyze_weekly_resamples_roughly_five_to_one() -> None:
-    """400 business days is about 80 weeks; allow slack for partial weeks."""
-    weekly = analyze_weekly(_daily_frame(bars=400))
+    """800 business days is about 160 weeks; allow slack for partial weeks."""
+    weekly = analyze_weekly(_daily_frame(bars=800))
     assert weekly is not None
-    assert 75 <= weekly["bars"] <= 85
+    assert 155 <= weekly["bars"] <= 165
+
+
+def test_analyze_weekly_needs_lookback_plus_warmup() -> None:
+    """400 business days (~80 weekly bars) is no longer enough: the 52-week lookback
+    would start where the 26-week EMA still carries ~12% of its seed (2026-10-12)."""
+    assert analyze_weekly(_daily_frame(bars=400)) is None
+    assert analyze_weekly(_daily_frame(bars=560)) is not None   # ~112 weekly bars
 
 
 def test_analyze_weekly_returns_none_on_short_history() -> None:
@@ -70,7 +77,7 @@ def test_analyze_weekly_returns_none_on_empty_input() -> None:
 def test_analyze_weekly_reports_real_last_trading_day() -> None:
     """W-FRI labels an unfinished week with a future Friday; we report the truth."""
     # End on a Wednesday so the final week is incomplete.
-    df = _daily_frame(bars=400)
+    df = _daily_frame(bars=800)
     df = df[df.index <= df.index[-1]]
     weekly = analyze_weekly(df)
 
