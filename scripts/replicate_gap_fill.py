@@ -86,6 +86,27 @@ broad_pit members with data 4,424; sample 300; sessions 2016-01-04 ~ 2026-10-09 
     H1_large    409 events (230 rejected), 36/43                            (392; 424)
     H2_large    419 events (248 rejected), 35/43                            (405; 432)
 
+Result (2026-10-17; 300 broad_pit names, 200 common-shift draws; threshold |t| >= 3.67, null median 1.97)
+-------------------------------------------------------------------------------------------------------
+**No item has a direction. Gap edges are neither resistance nor support on US data; the line is closed in
+both markets and nothing is added to the US report.**
+    H1_all    residual +0.0095  t +1.65  57% of 42 quarters same sign  halves +0.0049 / +0.0142  6,527 events
+    H2_all    residual +0.0079  t +1.43  60% of 42                     halves +0.0024 / +0.0134  6,858
+    H1_large  residual -0.0234  t -1.33  71% of 35                     halves -0.0365 / -0.0109    409
+    H2_large  residual -0.0135  t -0.89  49% of 35                     halves -0.0153 / -0.0118    419
+Reported only:
+- Raw (no prior-move control): H1_all +0.0058 (t +0.97), H2_all +0.0057 (t +1.06) -- unlike A-shares, the raw
+  number is not negative: there is little short-term reversal in this sample to masquerade as resistance.
+  H1_large raw -0.0370 (t -2.09) shrinks to -0.0234 after the control.
+- Rejected fills (the GigaDevice case): H1_all +0.0044 (t +0.76), H1_large -0.0066 (t -0.22) -- no resistance.
+- The A-share lead "falling back into a fresh up gap underperforms" does not replicate: H2_all gaps <= 10
+  sessions old +0.0052 (t +0.91); H2_large <= 10 sessions -0.0255 (t -1.27, 16 quarters).
+- Tolerance 0% / 1% changes nothing (all |t| < 1.8).
+- Descriptive fill rates (fill / same-distance ordinary moves): all gaps within 5 sessions, down 55.1% / 48.1%,
+  up 52.4% / 48.2%; gaps >= 4% within 5 sessions, down 23.7% / 15.3%, up 27.4% / 17.5%. Large gaps fill more
+  often than ordinary moves in both directions here (A-shares: mainly up gaps, and more strongly: 40~46% vs
+  15~28%). Description only.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_gap_fill.py --count-only
