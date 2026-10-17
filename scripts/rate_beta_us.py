@@ -137,6 +137,7 @@ def fetch() -> None:
         frames.append(df[series])
     out = pd.concat(frames, axis=1)
     out.index = pd.to_datetime(out.index)
+    out = out.sort_index()  # DGS10 starts 1962, DGS2 1976: the union is not ordered
     FRED_CSV.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(FRED_CSV)
     print(f"{FRED_CSV}: {len(out)} rows, {out.index[0].date()} ~ {out.index[-1].date()}")
@@ -144,7 +145,7 @@ def fetch() -> None:
 
 def change_series(raw: pd.Series, calendar: pd.DatetimeIndex) -> pd.Series:
     """Differenced on FRED's own observations, then placed on the calendar; gaps stay NaN."""
-    native = raw.dropna()
+    native = raw.dropna().sort_index()
     return native.diff().reindex(calendar)
 
 
