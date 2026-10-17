@@ -1,0 +1,245 @@
+{
+ "results": {
+  "dsa/resistance": {
+   "events": 68718,
+   "touch_rate": 0.5326988561948834,
+   "pseudo_touch_rate": 0.5280906506786189,
+   "rev_rate": 0.3489591870185216,
+   "pseudo_rev_rate": 0.3466124113605467,
+   "uplift": 0.0023467756579748644,
+   "dist_atr": 1.5399277231969708,
+   "n_q": 40,
+   "t": 1.3858240075764958,
+   "first": 0.009812473253573534,
+   "second": 0.008445677283807521
+  },
+  "dsa/support": {
+   "events": 39549,
+   "touch_rate": 0.700017699562568,
+   "pseudo_touch_rate": 0.6808684585366676,
+   "rev_rate": 0.37399313707784,
+   "pseudo_rev_rate": 0.3660547392396915,
+   "uplift": 0.007938397838148481,
+   "dist_atr": 0.9324498709591176,
+   "n_q": 40,
+   "t": 1.0891790911085193,
+   "first": 0.02305789903264887,
+   "second": -0.0032738349672715556
+  },
+  "swing/resistance": {
+   "events": 91705,
+   "touch_rate": 0.6683932173818221,
+   "pseudo_touch_rate": 0.6667066499463861,
+   "rev_rate": 0.34214862549963293,
+   "pseudo_rev_rate": 0.34316681296034807,
+   "uplift": -0.0010181874607151364,
+   "dist_atr": 1.0450351639740867,
+   "n_q": 40,
+   "t": -0.039385409631044595,
+   "first": -0.0048938069953679345,
+   "second": 0.0038863335943478392
+  },
+  "swing/support": {
+   "events": 95392,
+   "touch_rate": 0.6338686682321368,
+   "pseudo_touch_rate": 0.6303917868724142,
+   "rev_rate": 0.3660734958489068,
+   "pseudo_rev_rate": 0.3626103778761994,
+   "uplift": 0.00346311797270743,
+   "dist_atr": 1.0571384967449626,
+   "n_q": 40,
+   "t": 0.8221042532613234,
+   "first": 0.019605210679810272,
+   "second": -0.005674034086477164
+  },
+  "volume/resistance": {
+   "events": 47762,
+   "touch_rate": 0.5917256396298313,
+   "pseudo_touch_rate": 0.5983696941780774,
+   "rev_rate": 0.33072677092916286,
+   "pseudo_rev_rate": 0.3395810492430428,
+   "uplift": -0.008854278313879915,
+   "dist_atr": 1.2613877123410362,
+   "n_q": 40,
+   "t": -0.45008947033294283,
+   "first": -0.001271807385499665,
+   "second": -0.005693345599198115
+  },
+  "volume/support": {
+   "events": 52054,
+   "touch_rate": 0.5660467975563838,
+   "pseudo_touch_rate": 0.5580871146629782,
+   "rev_rate": 0.3641269302562362,
+   "pseudo_rev_rate": 0.3562855700385533,
+   "uplift": 0.007841360217682891,
+   "dist_atr": 1.3081565302666442,
+   "n_q": 40,
+   "t": 1.4233915145774987,
+   "first": 0.01937338334269679,
+   "second": 0.0015806784046324168
+  },
+  "ma_long/resistance": {
+   "events": 47833,
+   "touch_rate": 0.5684151109066962,
+   "pseudo_touch_rate": 0.5748959923065666,
+   "rev_rate": 0.3413512817683622,
+   "pseudo_rev_rate": 0.34038813532613305,
+   "uplift": 0.000963146442229168,
+   "dist_atr": 1.3552814696546296,
+   "n_q": 40,
+   "t": -0.3353296902306504,
+   "first": -0.019452165712532433,
+   "second": 0.011581639900967675
+  },
+  "ma_long/support": {
+   "events": 54483,
+   "touch_rate": 0.5277793073068664,
+   "pseudo_touch_rate": 0.5211962141095999,
+   "rev_rate": 0.3660928534167971,
+   "pseudo_rev_rate": 0.36669053516299055,
+   "uplift": -0.0005976817461934569,
+   "dist_atr": 1.4285016327971503,
+   "n_q": 40,
+   "t": 0.46977087759503877,
+   "first": 0.021103659288812613,
+   "second": -0.009379549877984514
+  },
+  "week52/resistance": {
+   "events": 25662,
+   "touch_rate": 0.5181201776946458,
+   "pseudo_touch_rate": 0.5151326215156002,
+   "rev_rate": 0.3661251504211793,
+   "pseudo_rev_rate": 0.34868122446921174,
+   "uplift": 0.017443925951967587,
+   "dist_atr": 1.6197381745105293,
+   "n_q": 40,
+   "t": 2.885277749754022,
+   "first": 0.028633236328958304,
+   "second": 0.021469866425862412
+  },
+  "week52/support": {
+   "events": 16959,
+   "touch_rate": 0.38256972698861963,
+   "pseudo_touch_rate": 0.4401006348644771,
+   "rev_rate": 0.3150431565967941,
+   "pseudo_rev_rate": 0.34536197579384575,
+   "uplift": -0.03031881919705165,
+   "dist_atr": 1.7047191228181282,
+   "n_q": 38,
+   "t": -0.24140729015173448,
+   "first": 0.00893751355327155,
+   "second": -0.013653782910569033
+  },
+  "gap/resistance": {
+   "events": 4981,
+   "touch_rate": 0.3985143545472797,
+   "pseudo_touch_rate": 0.4442882955229874,
+   "rev_rate": 0.3133501259445844,
+   "pseudo_rev_rate": 0.3315258322036451,
+   "uplift": -0.01817570625906073,
+   "dist_atr": 1.824403334995732,
+   "n_q": 37,
+   "t": -0.7751211983227483,
+   "first": 0.01578152126558923,
+   "second": -0.032577737430623366
+  },
+  "gap/support": {
+   "events": 5936,
+   "touch_rate": 0.3443396226415094,
+   "pseudo_touch_rate": 0.4044811320754717,
+   "rev_rate": 0.34442270058708413,
+   "pseudo_rev_rate": 0.34319033735943355,
+   "uplift": 0.0012323632276505792,
+   "dist_atr": 1.8334782053479866,
+   "n_q": 36,
+   "t": -0.5294401795448523,
+   "first": -0.017899965897298094,
+   "second": -0.0035793345928355376
+  },
+  "confluence/resistance": {
+   "events": 60507,
+   "touch_rate": 0.5800651164328094,
+   "pseudo_touch_rate": 0.5824064433316255,
+   "rev_rate": 0.34933614450965866,
+   "pseudo_rev_rate": 0.3431833445265279,
+   "uplift": 0.006152799983130786,
+   "dist_atr": 1.3517783553206302,
+   "n_q": 40,
+   "t": 0.7498109307407727,
+   "first": 0.0019689975721845646,
+   "second": 0.008376278659856441
+  },
+  "confluence/support": {
+   "events": 60978,
+   "touch_rate": 0.5390632687198662,
+   "pseudo_touch_rate": 0.5428679195775525,
+   "rev_rate": 0.36488089805603724,
+   "pseudo_rev_rate": 0.36660322830760556,
+   "uplift": -0.0017223302515683159,
+   "dist_atr": 1.3690508302000322,
+   "n_q": 40,
+   "t": 0.4456680103313229,
+   "first": 0.023612385900697412,
+   "second": -0.013325590212132104
+  }
+ },
+ "verdicts": {
+  "week52/resistance": {
+   "holm_threshold": 2.913726318334338,
+   "holds": false
+  },
+  "volume/support": {
+   "holm_threshold": 2.890511560691739,
+   "holds": false
+  },
+  "dsa/resistance": {
+   "holm_threshold": 2.8652602385321333,
+   "holds": false
+  },
+  "dsa/support": {
+   "holm_threshold": 2.8375969129437872,
+   "holds": false
+  },
+  "swing/support": {
+   "holm_threshold": 2.8070337683438114,
+   "holds": false
+  },
+  "confluence/resistance": {
+   "holm_threshold": 2.772921294608662,
+   "holds": false
+  },
+  "ma_long/support": {
+   "holm_threshold": 2.734368786533176,
+   "holds": false
+  },
+  "confluence/support": {
+   "holm_threshold": 2.690109527158866,
+   "holds": false
+  },
+  "swing/resistance": {
+   "holm_threshold": 2.638257273476751,
+   "holds": false
+  },
+  "week52/support": {
+   "holm_threshold": 2.5758293035489,
+   "holds": false
+  },
+  "ma_long/resistance": {
+   "holm_threshold": 2.4977054744123737,
+   "holds": false
+  },
+  "volume/resistance": {
+   "holm_threshold": 2.3939797998185104,
+   "holds": false
+  },
+  "gap/support": {
+   "holm_threshold": 2.2414027276049464,
+   "holds": false
+  },
+  "gap/resistance": {
+   "holm_threshold": 1.9599639845400536,
+   "holds": false
+  }
+ },
+ "round": "not testable (no unadjusted prices)"
+}

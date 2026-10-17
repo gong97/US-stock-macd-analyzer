@@ -75,6 +75,21 @@ Smoke (--count-only, run while writing these rules; no reaction outcome read)
 confluence 60,507 / 60,978; ma_long 47,833 / 54,483; volume 47,762 / 52,054; week52 25,662 / 16,959;
 gap 4,981 / 5,936.
 
+Result (2026-10-17; 300 stocks, 672,519 events)
+-------------------------------------------------
+**Nothing holds. The A-share conclusion replicates: these level methods are no better than random levels on US
+daily data; the US report keeps showing no support / resistance; line closed in both markets.**
+Reversal within 5 sessions after a touch, real vs random levels (uplift, t, Holm threshold):
+    week52 resistance  36.6% vs 34.9%  +1.7  t +2.89 (2.91)   <- closest; also below the 3-point floor
+    volume support     36.4% vs 35.6%  +0.8  t +1.42          dsa resistance  34.9% vs 34.7%  +0.2  t +1.39
+    dsa support        37.4% vs 36.6%  +0.8  t +1.09          swing support   36.6% vs 36.3%  +0.3  t +0.82
+    confluence  R / S  +0.6 / -0.2                            ma_long  R / S  +0.1 / -0.1
+    swing resistance   -0.1                                   volume resistance -0.9
+    week52 support     31.5% vs 34.5%  -3.0  (broken more often than random, as in A-shares)
+    gap        R / S   -1.8 / +0.1
+    round numbers      not testable (adjusted prices only)
+All 14 differences sit within -3.0 ~ +1.7 points, like the A-share -5.8 ~ +1.3.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_sr_levels.py --count-only
