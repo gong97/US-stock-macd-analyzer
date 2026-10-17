@@ -1,0 +1,5 @@
+# US holdings: valued first, then re-valued about monthly (pick_valuation_ticker.py).
+#
+# One ticker per line (an optional name may follow after a tab). Stocks only:
+# ETFs cannot be DCF'd. Everything in us_valuation_tickers.txt is valued after
+# these, longest-without-a-report first.

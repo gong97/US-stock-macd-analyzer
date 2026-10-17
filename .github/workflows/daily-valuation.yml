@@ -73,25 +73,13 @@ jobs:
             exit 0
           fi
 
-          FILE="us_valuation_tickers.txt"
-          test -f "$FILE" || { echo "::error::Missing $FILE"; exit 1; }
-
-          # Strip comments and blank lines, then take the first column.
-          MAPFILE=$(grep -vE '^\s*(#|$)' "$FILE" | cut -f1 | tr -d '\r')
-          TOTAL=$(echo "$MAPFILE" | grep -c .)
-
-          if [ "$TOTAL" -eq 0 ]; then
-            echo "::error::$FILE lists no tickers"
-            exit 1
-          fi
-
-          # Day number modulo list length: deterministic, no state to persist.
-          DAY_NUMBER=$(( $(date -u +%s) / 86400 ))
-          IDX=$(( DAY_NUMBER % TOTAL ))
-
-          TICKER=$(echo "$MAPFILE" | sed -n "$((IDX + 1))p")
-
-          echo "Rotation position $((IDX + 1))/$TOTAL: $TICKER"
+          # Holdings first (us_valuation_holdings.txt, re-valued about monthly), then whatever has gone
+          # longest without an archived report. Replaces the day-number modulo rotation, which ignored
+          # manual runs and failed days; see pick_valuation_ticker.py.
+          python pick_valuation_ticker.py --show > "$RUNNER_TEMP/queue.txt"
+          head -5 "$RUNNER_TEMP/queue.txt"
+          TICKER=$(python pick_valuation_ticker.py)
+          echo "Picked: $TICKER"
           echo "ticker=$TICKER" >> "$GITHUB_OUTPUT"
 
       - name: Fetch live quote
@@ -166,22 +154,34 @@ jobs:
             Do not call Gmail MCP or any email tool; the workflow sends the
             report separately.
 
+            This is a single non-interactive run: the process exits the moment
+            you end your turn. Do all the research yourself, in this session,
+            with WebSearch/WebFetch. Do not delegate to subagents, do not start
+            background work, and do not schedule a later wake-up -- there is no
+            later turn in which to collect the results.
+
             Write the complete report in Markdown to:
 
             valuation_report.md
 
-            Overwrite it if it exists. Do not commit or push. Before finishing,
-            confirm the file exists and is not empty.
+            Overwrite it if it exists. Do not commit or push. Write the file
+            before your final message -- an answer that ends without
+            valuation_report.md on disk is a failed run. Confirm the file exists
+            and is not empty before finishing.
+          # 80 turns, not 40: the A-share run of the same design took 38 / 35 / 50 turns on 2026-08-17/18/19
+          # (WebSearch retries on JS-only pages) and was judged failed at the old ceiling.
           claude_args: >-
             --model claude-sonnet-5
-            --max-turns 40
+            --max-turns 80
             --allowedTools "Skill,Read,Write,Edit,Glob,Grep,Bash,WebSearch,WebFetch"
+            --disallowedTools "Agent,Task,ScheduleWakeup"
 
       # Also fires on "false success": the action can return is_error=false
       # while never having written the report. Checking only the step outcome
       # lets that slide to the verify step, two stages away from the cause.
       - name: Diagnose Claude failure
         if: steps.claude.outcome == 'failure' || hashFiles('valuation_report.md') == ''
+        continue-on-error: true
         shell: bash
         env:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
@@ -194,8 +194,8 @@ jobs:
           fi
 
           if [ ! -f "$LOG_FILE" ]; then
-            echo "::error::Claude execution log not found."
-            exit 1
+            echo "::warning::Claude execution log not found; skipping diagnostics."
+            exit 0
           fi
 
           echo "Result summary:"
@@ -228,7 +228,12 @@ jobs:
           | sed -E -e 's/sk-ant-[A-Za-z0-9_-]+/[REDACTED]/g' \
                    -e 's/oauth_[A-Za-z0-9_-]+/[REDACTED]/g'
 
-          exit 1
+          # Diagnostics only. A step failure does not mean nothing was produced: in the A-share repo three
+          # turn-limit failures (2026-08-17/18/19) had already written their reports, and exiting here threw
+          # them away along with archiving, email and commit. "Verify the report" below is the only verdict.
+          if [ -s valuation_report.md ]; then
+            echo "::warning::Claude step failed but valuation_report.md exists ($(wc -c < valuation_report.md) bytes); continuing."
+          fi
 
       - name: Verify the report
         shell: bash
@@ -256,14 +261,6 @@ jobs:
           REPORT_EMAIL_TO: ${{ secrets.REPORT_EMAIL_TO }}
           TICKER: ${{ steps.pick.outputs.ticker }}
         run: python send_valuation_email.py
-
-      - name: Prune reports older than 365 days
-        shell: bash
-        run: |
-          if [ -d reports ]; then
-            find reports -type f -name "*.md" -mtime +365 -delete
-            echo "Old reports pruned."
-          fi
 
       - name: Commit and push
         shell: bash
