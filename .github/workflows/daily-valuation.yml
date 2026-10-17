@@ -252,6 +252,11 @@ jobs:
       - name: Rebuild the valuation summary
         run: python build_valuation_summary.py
 
+      # Quality flags and company risks per ticker, read by daily_stock_analysis's
+      # US report at run time with a read-only token (build_red_flags.py).
+      - name: Rebuild the red flags file
+        run: python build_red_flags.py
+
       - name: Email the report
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
@@ -290,15 +295,16 @@ jobs:
 
             if git rebase origin/main; then
               echo "Rebased cleanly, retrying."
-            elif git diff --name-only --diff-filter=U | grep -qx "reports/summary.md"; then
-              # summary.md is regenerated from the reports on every run, so
-              # rebuilding it beats merging two generated versions.
-              echo "Conflict in reports/summary.md — regenerating."
+            elif ! git diff --name-only --diff-filter=U | grep -vqxE 'reports/(summary[.]md|red_flags[.]json)'; then
+              # summary.md and red_flags.json are regenerated from the reports on
+              # every run, so rebuilding them beats merging two generated versions.
+              echo "Conflict in generated files — regenerating."
               python build_valuation_summary.py
-              git add reports/summary.md
+              python build_red_flags.py
+              git add reports/summary.md reports/red_flags.json
               git -c core.editor=true rebase --continue
             else
-              echo "::error::Rebase conflict outside reports/summary.md."
+              echo "::error::Rebase conflict outside the generated summary files."
               git rebase --abort
               exit 1
             fi

@@ -361,3 +361,25 @@ def format_insider_lines(insider: dict | None) -> list[str]:
     lines.append(f"  {EVIDENCE}")
     lines.append("")
     return lines
+
+
+def main() -> int:
+    """Write the current list as JSON (the daily_stock_analysis feed); see .github/workflows/daily-report.yml."""
+    import argparse
+
+    ap = argparse.ArgumentParser(description=main.__doc__)
+    ap.add_argument("--json", required=True, help="output path")
+    args = ap.parse_args()
+    result = recent_insider_buys()
+    result["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    result["evidence"] = EVIDENCE
+    out = Path(args.json)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+    print(f"{out}: status {result['status']}, {len(result['items'])} issuers")
+    # A failed fetch is still published: the reader then shows "unavailable" instead of a stale list.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

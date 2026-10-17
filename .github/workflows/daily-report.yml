@@ -10,7 +10,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: the insider feed is uploaded to the dsa-feeds release (see below)
+  contents: write
 
 jobs:
   report:
@@ -75,6 +76,22 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           MPLCONFIGDIR: /tmp/matplotlib
         run: python us_macd_webapp.py --run-report-now
+
+      # The same insider list as a JSON file for daily_stock_analysis's US report,
+      # which reads it with a read-only token. The cache was just filled by the
+      # report, so this makes no new SEC requests on a normal day.
+      - name: Publish insider feed for daily_stock_analysis
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          mkdir -p feeds
+          python us_insider.py --json feeds/insider_buys.json
+          gh release view dsa-feeds --repo "${{ github.repository }}" >/dev/null 2>&1 \
+            || gh release create dsa-feeds --repo "${{ github.repository }}" --title "Feeds for daily_stock_analysis" \
+                 --notes "Machine-read files for the daily_stock_analysis US report. Overwritten daily."
+          gh release upload dsa-feeds feeds/insider_buys.json --clobber --repo "${{ github.repository }}"
 
       - name: Save insider filing cache
         if: always()
