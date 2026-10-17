@@ -1,22 +1,30 @@
 # US Valuation Rotation List
 #
-# One ticker is valued per day, rotating through this file in order.
-# Deliberately separate from tickers.txt: the MACD watchlist contains ETFs
-# (SPY, QQQ, GLD, TLT) which cannot be DCF'd, and the companies worth a
-# fundamental workup are not the same set as those worth charting.
+# pick_valuation_ticker.py values one ticker per day: holdings first
+# (us_valuation_holdings.txt), then whichever name here has gone longest
+# without an archived report. Names never valued go in file order, so the
+# order below only decides the first pass.
+#
+# The first ten are the daily MACD report's single stocks (tickers.txt minus
+# its ETFs, which cannot be DCF'd), placed first so their valuation red flags
+# reach the daily report soonest (2026-10-17). The rest are companies worth a
+# fundamental workup that the report does not chart.
 #
 # Format: TICKER<TAB>Company Name
 # Lines beginning with # are ignored.
 #
-# Rotation length determines how often a name comes back around: at 20
-# tickers each is revalued roughly every three weeks.
+# At 23 tickers and one a day, each is revalued roughly every 4-5 weeks.
 
 AAPL	Apple Inc.
 MSFT	Microsoft Corporation
-GOOGL	Alphabet Inc. (Class A)
 AMZN	Amazon.com Inc.
+GOOGL	Alphabet Inc. (Class A)
 META	Meta Platforms Inc.
 NVDA	NVIDIA Corporation
+TSLA	Tesla Inc.
+JPM	JPMorgan Chase & Co.
+BRK-B	Berkshire Hathaway Inc. (Class B)
+BF-B	Brown-Forman Corporation (Class B)
 AVGO	Broadcom Inc.
 AMD	Advanced Micro Devices Inc.
 TSM	Taiwan Semiconductor Manufacturing
@@ -25,7 +33,6 @@ ADBE	Adobe Inc.
 NFLX	Netflix Inc.
 V	Visa Inc.
 MA	Mastercard Inc.
-JPM	JPMorgan Chase & Co.
 UNH	UnitedHealth Group Inc.
 JNJ	Johnson & Johnson
 PG	Procter & Gamble Co.
