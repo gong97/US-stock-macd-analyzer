@@ -17,7 +17,8 @@ static web frontend.
 - **Chart patterns** — 29 detectors (flags, triangles, wedges, head-and-
   shoulders, double tops/bottoms, and more) behind an O(n) pre-screen
 - **Fundamental valuation** — a Claude skill that values one company per
-  weekday: DCF, comparables, 13F ownership, and a data-quality gate
+  weekday (holdings first, then whichever name has gone longest without a
+  report): DCF, comparables, 13F ownership, and a data-quality gate
 - **Market correlation** — per-ticker beta, R-squared, and excess return vs SPY,
   plus a basket-level exposure summary
 - **Recent insider buying** — S&P 500 companies whose directors, officers or 10%
@@ -120,6 +121,9 @@ then runs `python us_macd_webapp.py --run-report-now`.
 GitHub cron is always UTC and does not follow DST, so this lands at 17:30 ET in
 summer and 16:30 ET in winter — after the US close either way.
 
+`.github/workflows/daily-valuation.yml` runs at `13:00 UTC` on weekdays (before
+the open) and via manual dispatch; see [Fundamental valuation](#fundamental-valuation).
+
 ### Required secrets
 
 - `SMTP_HOST`
@@ -151,7 +155,9 @@ retention, so a surprising report can be inspected after the fact.
 | `build_valuation_summary.py` | Collates archived reports into `reports/summary.md` |
 | `save_valuation_report.py` / `send_valuation_email.py` | Valuation report archiving and email |
 | `tickers.txt` | MACD watchlist |
-| `us_valuation_tickers.txt` | Valuation rotation list, one ticker valued per weekday |
+| `us_valuation_holdings.txt` | Holdings: valued first and re-valued about monthly (empty when flat) |
+| `us_valuation_tickers.txt` | Valuation rotation list (the daily report's ten single stocks first) |
+| `pick_valuation_ticker.py` | Picks the day's valuation ticker from the two lists and `reports/` |
 | `webapp/` | Static frontend files |
 | `tests/` | Unit, integration, and property-based tests |
 
@@ -181,11 +187,35 @@ still in Chinese; the strings it emits are English. See
 
 ### Fundamental valuation
 
-A second workflow values **one company per weekday**, rotating through
-`us_valuation_tickers.txt`. It runs the `us-equity-valuation` Claude skill,
-which produces a DCF plus comparable-company analysis and writes a Markdown
-report. Reports are archived under `reports/YYYY/MM/` and collated into
-`reports/summary.md`, sorted most-undervalued first.
+A second workflow values **one company per weekday**. It runs the
+`us-equity-valuation` Claude skill, which produces a DCF plus comparable-company
+analysis and writes a Markdown report. Reports are archived under
+`reports/YYYY/MM/<TICKER>_<YYYYMMDD>.md` and collated into `reports/summary.md`,
+sorted most-undervalued first. Old reports are kept (no pruning): they are the
+sample for any later check of how good the valuations were.
+
+**Which ticker** — `pick_valuation_ticker.py` decides from two lists and the
+archive, so manual runs and failed days are accounted for automatically:
+
+1. `us_valuation_holdings.txt` — your holdings. A holding with no report, or
+   whose latest report is more than 30 days old, goes first. Leave the file
+   empty (comments only) when you hold no US stocks.
+2. `us_valuation_tickers.txt` — the rotation list. Names never valued go in
+   file order; after that, whichever name has gone longest without a report.
+   The first ten are the daily MACD report's single stocks (ETFs cannot be
+   DCF'd), so their reports arrive first.
+
+Both files take one ticker per line, optionally followed by a tab and the
+company name; lines starting with `#` are ignored. Use Yahoo-style symbols
+(`BRK-B`, not `BRK.B`). Edit the file and push — the next run picks it up.
+To see the queue:
+
+```bash
+python pick_valuation_ticker.py --show
+```
+
+To value one ticker now, run the workflow manually from the Actions tab and
+fill in the `ticker` input (leave it blank to use the picker).
 
 Two helper scripts do the arithmetic so the model does not have to:
 
