@@ -688,6 +688,8 @@ def main() -> None:
             "eval_market": args.eval_market,
             "label_horizon": args.label_horizon,
             "fixed_trees": args.fixed_trees,
+            # extra rate-exposure columns (us_qlib_handler.enabled_macro_betas); empty in production
+            "macro_betas": os.environ.get("US_QLIB_MACRO_BETAS", ""),
         },
         "summary": summary,
         "windows": results,

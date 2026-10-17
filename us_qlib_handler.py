@@ -394,6 +394,36 @@ class IndustryRelative:
         return df
 
 
+# ---------------------------------------------------------------------------
+# Interest-rate exposure (scripts/rate_beta_us.py): off unless US_QLIB_MACRO_BETAS names keys
+# ---------------------------------------------------------------------------
+#
+# A rate level is one number per day for every stock and cannot change a cross-sectional ranking, so
+# only a stock's exposure to rate changes is a candidate: the 60-session beta of its daily return to the
+# daily change in a Treasury yield, lagged one session (H.15 yields for day t appear the next afternoon).
+# The series are not price data: scripts/rate_beta_us.py --store writes them into the qlib store as
+# pseudo-instruments (field $chg), read here with ChangeInstrument like SPY above. A missing
+# pseudo-instrument gives a silent all-NaN column, so the daily pipeline must never enable this without
+# a fetch and a staleness guard. Test status: see the docstring of scripts/rate_beta_us.py.
+MACRO_FIELD = "chg"
+MACRO_INSTRUMENTS = {"d2y": "macro_d2y", "d10y": "macro_d10y", "placebo": "macro_placebo"}
+MACRO_NAMES = {"d2y": "RATE2Y_BETA60", "d10y": "RATE10Y_BETA60", "placebo": "PLACEBO_BETA60"}
+
+
+def macro_beta_expression(key: str) -> str:
+    factor = f'ChangeInstrument("{MACRO_INSTRUMENTS[key]}",${MACRO_FIELD})'
+    return f"Ref(Cov({_STOCK_RET},{factor},60)/(Var({factor},60)+1e-12),1)"
+
+
+def enabled_macro_betas() -> list[str]:
+    raw = os.environ.get("US_QLIB_MACRO_BETAS", "")
+    keys = [k.strip().lower() for k in raw.split(",") if k.strip()]
+    unknown = [k for k in keys if k not in MACRO_INSTRUMENTS]
+    if unknown:
+        raise ValueError(f"US_QLIB_MACRO_BETAS: unknown key(s) {unknown}; known {sorted(MACRO_INSTRUMENTS)}")
+    return keys
+
+
 class Alpha158US(Alpha158):
     """Alpha158 plus the SEPA / VCP / volume / market-relative feature block.
 
@@ -429,6 +459,9 @@ class Alpha158US(Alpha158):
         base_fields, base_names = super().get_feature_config()
         extra_fields = [expression for expression, _ in EXTRA_FEATURES]
         extra_names = [name for _, name in EXTRA_FEATURES]
+        for key in enabled_macro_betas():
+            extra_fields.append(macro_beta_expression(key))
+            extra_names.append(MACRO_NAMES[key])
         return [*base_fields, *extra_fields], [*base_names, *extra_names]
 
     def get_label_config(self):
