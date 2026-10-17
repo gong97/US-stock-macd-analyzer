@@ -373,6 +373,10 @@ def main() -> int:
     result = recent_insider_buys()
     result["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     result["evidence"] = EVIDENCE
+    try:  # the covered universe, so a reader can tell "no buys" from "not covered"
+        result["universe"] = sorted(t for t, _ in _sp500_issuers().values())
+    except Exception as exc:
+        logger.warning("insider feed: no universe list: %s", exc)
     out = Path(args.json)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
