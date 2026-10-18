@@ -90,6 +90,13 @@ overlap the walk-forward's last windows, so this is description, not a test.
   0.082), but liquidity runs the other way: within today's top 3000 the model
   is best on thinly traded names (illiquid half 0.080, liquid half 0.030).
   Described, not tested: a volatile-and-illiquid tag would be a new hypothesis.
+- **Confirmed on unused data (2026-10-18, `scripts/ml_vol_illiquid_us.py`):**
+  new walk-forward predictions for 2019-2021 (6 windows), pool raw close >= $5.
+  Among names in the day's top third by predicted volatility and below the
+  median 20-day dollar volume, IC +0.066 against +0.029 for the rest
+  (difference t 3.50, 5/6 windows; the subset alone t 6.68, 6/6). The edge
+  inside that subset is the bottom tail: lowest score quintile -0.055
+  percentile (t -6.32), highest about zero.
 
 ## The difference is real, not noise
 

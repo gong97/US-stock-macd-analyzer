@@ -324,6 +324,8 @@ miss reads as "new idea" and the closed line gets run again.
 | Management (directors and officers) open-market buys on Form 4 (A-share replication): 10-day outperformance | 10-day percentile +0.0116 (22,641 events); A-share management buying t +0.00, not effective; t=+3.34 (threshold 0.87); 71% of 45 quarters positive, halves +0.0078 / +0.0163 | [scripts/replicate_insider.py](../scripts/replicate_insider.py) |
 | S&P 500 variance risk premium: VIX squared above the next month's realised variance | mean VIX^2 - RV^2 = 0.0104 (440 months 1990-01 ~ 2026-08); about 4.1 vol points (median 4.7); t=+3.53 (threshold 2.24); 84% of months positive, halves 0.01457 / 0.00615 | [scripts/spx_putwrite.py](../scripts/spx_putwrite.py) |
 | ML ranks inside the high-volatility, liquid subset (pair of ml-vol-liq-better-us) | IC(S) +0.0534 vs IC(R) +0.0594; A-share IC(S) +0.130 (t 9.03); t=+5.21 (threshold 2.24); 9/9 windows, halves +0.067 / +0.040 | [scripts/ml_vol_liquidity_us.py](../scripts/ml_vol_liquidity_us.py) |
+| ML ranks better among high-volatility, thinly traded names than among the rest (2019-2021 confirmation) | IC(S) - IC(R) +0.0378 (S +0.066, R +0.029), 2019-2021 out of sample; t=+3.50 (threshold 1.96); 5/6 windows, halves +0.021 / +0.055 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
+| ML ranks inside the high-volatility, thinly traded subset (pair of ml-vol-thin-better-us) | IC(S) +0.0664; bottom score quintile inside S -0.055 percentile (t -6.32); t=+6.68 (threshold 2.24); 6/6 windows, halves +0.046 / +0.087 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
 
 ### Forward reviews pending
 
