@@ -404,7 +404,13 @@ class IndustryRelative:
 # The series are not price data: scripts/rate_beta_us.py --store writes them into the qlib store as
 # pseudo-instruments (field $chg), read here with ChangeInstrument like SPY above. A missing
 # pseudo-instrument gives a silent all-NaN column, so the daily pipeline must never enable this without
-# a fetch and a staleness guard. Test status: see the docstring of scripts/rate_beta_us.py.
+# a fetch and a staleness guard.
+#
+# Tested 2026-10-18 (scripts/rate_beta_us.py, ledger rate2y-beta-us / rate10y-beta-us): not effective.
+# Orthogonal to the existing features (max mean daily Spearman +0.27, IDX_BETA60), but over a placebo
+# column (same expression on permuted 2-year changes) the broad_pit Rank IC moved +0.0038 (2y, t 1.49)
+# and +0.0050 (10y, t 1.50), 5/9 windows each, against Holm 1.96 / 2.24 and 6/9. Nothing on the S&P 500.
+# The two deltas correlate +0.88 per window, as the A-share macro betas did. Off; the line is closed.
 MACRO_FIELD = "chg"
 MACRO_INSTRUMENTS = {"d2y": "macro_d2y", "d10y": "macro_d10y", "placebo": "macro_placebo"}
 MACRO_NAMES = {"d2y": "RATE2Y_BETA60", "d10y": "RATE10Y_BETA60", "placebo": "PLACEBO_BETA60"}
