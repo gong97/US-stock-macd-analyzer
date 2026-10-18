@@ -153,3 +153,15 @@ def test_squeeze_flag_at_five_days_to_cover() -> None:
     rows = market_data(["AT5", "UNDER5"], history=lambda s: {}, info=info, today=date(2026, 10, 6))
     assert "squeeze risk" in rows["AT5"]["flags"]
     assert "squeeze risk" not in rows["UNDER5"]["flags"]
+
+
+def test_section_explains_how_the_flags_are_computed(tmp_path: Path) -> None:
+    from us_email_render import render_ml_avoid_html
+
+    info = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
+    attach_market_data(info, fetch=lambda s: market_data(s, history=_history, info=_info, today=date(2026, 10, 6)))
+    text = "\n".join(format_avoid_lines(info))
+    html_text = render_ml_avoid_html(info)
+    for out in (text, html_text):
+        assert "squeeze risk = short interest &gt;= 20% of float" in out or "squeeze risk = short interest >= 20% of float" in out
+        assert "5 days to cover (shares short / average daily volume)" in out

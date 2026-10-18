@@ -325,7 +325,7 @@ def render_ml_avoid_html(info: dict | None) -> str:
     """The ML bottom 10 small/mid caps with market data: a weak reference, never scored."""
     if not info:
         return ""
-    from us_ml_avoid import describe_avoid
+    from us_ml_avoid import describe_avoid, flag_note
 
     footer = (
         f'<div style="color:{_MUTED};font-size:11.5px;line-height:1.6;margin-top:6px;">'
@@ -342,11 +342,17 @@ def render_ml_avoid_html(info: dict | None) -> str:
         + "</div>"
         for r in info.get("rows") or []
     )
+    note = (
+        f'<div style="color:{_MUTED};font-size:11.5px;line-height:1.6;margin-top:6px;">'
+        f"{html.escape(flag_note())}</div>"
+        if info.get("rows") else ""
+    )
     return (
         _section_title("Small/Mid-Cap ML Bottom 10 (weak reference)")
         + f'<div style="color:{_MUTED};font-size:13px;line-height:1.6;margin-bottom:4px;">'
         f"{html.escape(describe_avoid(info))}</div>"
         + rows
+        + note
         + footer
     )
 

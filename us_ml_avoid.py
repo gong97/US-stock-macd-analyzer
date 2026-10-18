@@ -246,6 +246,17 @@ def describe_rows(info: dict, market: dict[str, dict]) -> list[dict]:
     return rows
 
 
+def flag_note() -> str:
+    """How the red flags are computed, shown under the list (text and HTML share it)."""
+    return (
+        f"Flags: squeeze risk = short interest >= {SQUEEZE_SHORT_FLOAT:.0%} of float, or >= "
+        f"{SQUEEZE_DAYS_TO_COVER:g} days to cover (shares short / average daily volume); Yahoo data, "
+        "reported by the exchanges twice a month, so about two weeks old (date shown); rules of thumb, "
+        f"not tested. Earnings inside a 10-day hold = next earnings within {EARNINGS_WINDOW_DAYS} calendar "
+        f"days. Thin trading = 20-day average dollar volume under {_money(THIN_DOLLAR_VOLUME)}."
+    )
+
+
 def describe_avoid(info: dict) -> str:
     """The section's lead sentence, shared by the HTML and plain-text versions."""
     if info["status"] == "missing":
@@ -284,6 +295,8 @@ def format_avoid_lines(info: dict | None) -> list[str]:
         lines.append(f"      {r['context']}")
         if r["flags"]:
             lines.append(f"      ! {', '.join(r['flags'])}")
+    if info.get("rows"):
+        lines.append(f"  {flag_note()}")
     if info.get("evidence"):
         lines.append(f"  {info['evidence']}")
     lines.append("")
