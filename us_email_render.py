@@ -21,6 +21,7 @@ import math
 import re
 
 from us_market_trend import collect_divergent_indexes, timeframe_phrase
+from us_price_range import RANGE_NOTE
 
 # Palette. Chosen for contrast on the white background email clients default to.
 _HL = "#0b57d0"      # key fields (blue)
@@ -402,6 +403,11 @@ def render_ticker_row_html(row: dict) -> str:
     # Everything else: kept in full, but small enough not to compete. No ML
     # here: the model has no edge on these large caps (removed 2026-10-06).
     rest = []
+    # Today's close and the all-time range (adjusted to today's terms, us_price_range.py) lead the line.
+    if row.get("close") is not None:
+        rest.append(f'Close {row["close"]:,.2f}')
+    if row.get("all_time"):
+        rest.append(row["all_time"])
     # The weekly confluence only qualifies the MACD signal (a continuation or a
     # counter-trend bounce), so it goes wherever the signal goes.
     macd = f'MACD (reference only): {row.get("signal", "-")}'
@@ -461,7 +467,7 @@ def render_email_html(
             f'<div style="color:{_MUTED};font-size:12px;margin-bottom:8px;">'
             f"In watchlist order. Bold fields are the decision drivers; "
             f"the rest, including the reference-only MACD signal, is on each "
-            f"ticker's second line.</div>"
+            f"ticker's second line. {html.escape(RANGE_NOTE)}</div>"
             f"{rows_html}"
         )
 

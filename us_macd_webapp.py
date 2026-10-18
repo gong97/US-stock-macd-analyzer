@@ -57,6 +57,7 @@ from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_anal
 from us_email_render import MACD_EVIDENCE, render_email_html
 from us_insider import format_insider_lines, recent_insider_buys
 from us_ml_avoid import attach_market_data, format_avoid_lines, load_avoid
+from us_price_range import RANGE_NOTE, all_time_range, format_range
 from us_market_correlation import (
     BENCHMARK_TICKER,
     compute_market_correlation,
@@ -579,6 +580,8 @@ def build_ticker_rows(results: list[dict]) -> list[dict]:
             {
                 "ticker": result.get("ticker", "-"),
                 "name": result.get("name", ""),
+                "close": result.get("last_close"),
+                "all_time": format_range(result.get("all_time")) or None,
                 "signal": signal,
                 "summary": summary,
                 "danger": skills.get("danger"),
@@ -688,11 +691,14 @@ def build_email_body_lines(
         lines.extend(format_market_exposure_lines(exposure))
 
     lines.append("=== Per-Ticker Detail ===")
+    lines.append(f"  {RANGE_NOTE}")
     for row in build_ticker_rows(results):
-        detail = (
-            f"  {row['ticker']} {row['name']}"
-            f" | MACD (ref): {row['signal']}"
-        )
+        detail = f"  {row['ticker']} {row['name']}"
+        if row.get("close") is not None:
+            detail += f" | close {row['close']:,.2f}"
+        if row.get("all_time"):
+            detail += f" | {row['all_time']}"
+        detail += f" | MACD (ref): {row['signal']}"
         if row.get("danger"):
             detail += f" | {row['danger']}"
         if row.get("skills_active"):
@@ -933,6 +939,9 @@ def enrich_results(
         if long_df is None or long_df.empty:
             continue
         stock_df = long_df.tail(period)
+        result["last_close"] = float(long_df["close"].iloc[-1])
+        # All-time high / low, adjusted to today's terms (us_price_range.py); missing -> not shown
+        result["all_time"] = all_time_range(ticker)
 
         # Beta of the benchmark against itself carries no information.
         if index_df is not None and ticker != benchmark:
