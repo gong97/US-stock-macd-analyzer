@@ -39,7 +39,8 @@ MAX_TRAINING_LAG_DAYS = 30
 # start; a holding period of 10 sessions spans about 14 calendar days; below
 # this average daily dollar volume a position is hard to get out of.
 SQUEEZE_SHORT_FLOAT = 0.20
-SQUEEZE_DAYS_TO_COVER = 7.0
+# 5 days, not 7: the user's choice (2026-10-18). Rules of thumb, untested.
+SQUEEZE_DAYS_TO_COVER = 5.0
 EARNINGS_WINDOW_DAYS = 14
 THIN_DOLLAR_VOLUME = 2e6
 

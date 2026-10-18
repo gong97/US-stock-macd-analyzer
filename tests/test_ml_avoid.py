@@ -144,3 +144,12 @@ def test_vol_thin_names_are_tagged(tmp_path: Path) -> None:
     heads = [r["head"] for r in info["rows"]]
     assert heads[0].endswith("high vol, thin trading: ML more reliable")
     assert "ML more reliable" not in heads[1]
+
+
+def test_squeeze_flag_at_five_days_to_cover() -> None:
+    def info(symbol):
+        return {"shortPercentOfFloat": 0.05, "shortRatio": {"AT5": 5.0, "UNDER5": 4.9}[symbol]}
+
+    rows = market_data(["AT5", "UNDER5"], history=lambda s: {}, info=info, today=date(2026, 10, 6))
+    assert "squeeze risk" in rows["AT5"]["flags"]
+    assert "squeeze risk" not in rows["UNDER5"]["flags"]
