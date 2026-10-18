@@ -60,3 +60,34 @@ def test_bottom_list_filters_on_price_first_then_takes_the_lowest() -> None:
     assert [p["symbol"] for p in picked] == ["LOW", "LOW2"]          # CHEAP_LOW under $10
     assert [p["position"] for p in picked] == [1, 2]
     assert picked[0]["eligible"] == 4
+
+
+def test_vol_thin_flags_volatile_thinly_traded_names_only() -> None:
+    import numpy as np
+
+    from us_ml_publish import vol_thin_ranks
+
+    idx = pd.bdate_range("2026-06-01", periods=70)
+    rng = np.random.default_rng(0)
+    vols = {"CALM_BIG": 0.002, "CALM_SMALL": 0.002, "WILD_BIG": 0.06, "WILD_SMALL": 0.06, "MID": 0.02, "MID2": 0.02}
+    close = pd.DataFrame({s: 50 * np.exp(np.cumsum(rng.normal(0, v, len(idx)))) for s, v in vols.items()}, index=idx)
+    volume = pd.DataFrame({s: (1e7 if "BIG" in s else 1e4) for s in vols}, index=idx)
+    volume["MID"], volume["MID2"] = 1e6, 1e6
+    out = vol_thin_ranks(close, volume, eligible=list(vols))
+    assert out["vol_thin"].to_dict() == {
+        "CALM_BIG": False, "CALM_SMALL": False, "WILD_BIG": False, "WILD_SMALL": True, "MID": False, "MID2": False}
+
+
+def test_bottom_list_carries_the_vol_thin_flag_and_log_keeps_one_copy(tmp_path: Path) -> None:
+    from us_ml_publish import bottom_list, log_vol_thin
+
+    table = rank_smallmid(pd.Series({"A": -2.0, "B": -1.0, "C": 1.0}), exclude=set())
+    closes = pd.Series({"A": 20.0, "B": 20.0, "C": 20.0})
+    flags = pd.DataFrame({"vol_rank": [0.9, 0.2, 0.5], "liq_rank": [0.1, 0.9, 0.5],
+                          "vol_thin": [True, False, False]}, index=["A", "B", "C"])
+    picked = bottom_list(table, closes, size=2, min_close=10.0, vol_thin=flags)
+    assert [(p["symbol"], p["vol_thin"]) for p in picked] == [("A", True), ("B", False)]
+    log_vol_thin(table, flags, "2026-10-16", archive_dir=tmp_path)
+    log_vol_thin(table, flags, "2026-10-16", archive_dir=tmp_path)
+    logged = pd.read_csv(tmp_path / "ml_vol_thin_log.csv")
+    assert len(logged) == 3 and set(logged.columns) == {"as_of", "symbol", "vol_rank", "liq_rank", "vol_thin"}

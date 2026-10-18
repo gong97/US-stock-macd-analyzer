@@ -24,6 +24,11 @@ Each run
    is at least LIST_MIN_CLOSE. Write it into us_ml_smallmid.meta.json and
    upload that to the release us-ml-latest; the daily report downloads it and
    adds live market data. The full ranking stays local (us_ml_smallmid.csv).
+   Each listed name carries vol_thin: whether it sits in the day's top third
+   by predicted volatility and below the median 20-day dollar volume, among
+   every scored name with a real close >= $5 (S&P 500 included, as in the test).
+   There the model ranks better than elsewhere (ml-vol-thin-better-us,
+   confirmed on unused 2019-2021 predictions: IC +0.066 vs +0.029, t 3.50).
 4. Append the whole ranking to ~/.qlib/forward_archive/ml_rank_log.csv (the
    peers the list is scored against) and the list to ml_bottom_log.csv, and
    every ranked symbol to ml_symbols.txt, which us_forward_archive.py adds to
@@ -73,6 +78,12 @@ MIN_LAST_CLOSE = 5.0
 # The list the report shows (the user's spec, 2026-10-06).
 LIST_SIZE = 10
 LIST_MIN_CLOSE = 10.0
+# The subset where the model ranks better (scripts/ml_vol_illiquid_us.py): predicted volatility (mean of the
+# 5/20/60-session annualised std) in the top third, 20-session mean dollar volume below the median.
+VOL_THIN_VOL_RANK = 2 / 3
+VOL_THIN_LIQ_RANK = 0.5
+VOL_WINDOWS = (5, 20, 60)
+LIQ_WINDOW = 20
 CSV_NAME = "us_ml_smallmid.csv"
 META_NAME = "us_ml_smallmid.meta.json"
 EVIDENCE = (
@@ -82,7 +93,9 @@ EVIDENCE = (
     "over the next 10 days (percentile -0.18, t -9.3, below the median in 84% of weeks). "
     "Not measured: borrow cost or availability, squeezes, slippage. The model's top names "
     "were no better than the median and large caps at the bottom did not lag. Forward "
-    "review registered (ml-avoid-forward, first look 2027-01)."
+    "review registered (ml-avoid-forward, first look 2027-01). Names tagged high volatility / "
+    "thin trading sit where the model ranks better (confirmed on unused 2019-2021 data: IC 0.066 "
+    "vs 0.029 elsewhere, t 3.50; forward review ml-vol-thin-forward, 2027-04)."
 )
 
 
@@ -116,6 +129,25 @@ def rank_smallmid(
                         "rank_pct": rank.round(4).values})
     out["avoid"] = out["rank_pct"] <= avoid_share
     return out.sort_values("rank_pct").reset_index(drop=True)
+
+
+def vol_thin_ranks(close: pd.DataFrame, volume: pd.DataFrame, eligible: list[str]) -> pd.DataFrame:
+    """Last row's predicted-volatility and dollar-volume percentile ranks among *eligible*, plus the flag.
+
+    close / volume: [datetime x symbol], at least 61 sessions. Same definitions as scripts/ml_vol_illiquid_us.py.
+    """
+    import math
+
+    ret = close / close.shift(1) - 1
+    pred_vol = sum(ret.rolling(w, min_periods=max(3, int(w * 0.8))).std() for w in VOL_WINDOWS) / len(VOL_WINDOWS)
+    pred_vol = pred_vol * math.sqrt(252)
+    liq = (close * volume).rolling(LIQ_WINDOW, min_periods=15).mean()
+    last = pd.DataFrame({"pred_vol": pred_vol.iloc[-1], "dollar_volume": liq.iloc[-1]})
+    last = last.reindex([s for s in eligible if s in last.index]).dropna()
+    last["vol_rank"] = last["pred_vol"].rank(pct=True)
+    last["liq_rank"] = last["dollar_volume"].rank(pct=True)
+    last["vol_thin"] = (last["vol_rank"] > VOL_THIN_VOL_RANK) & (last["liq_rank"] < VOL_THIN_LIQ_RANK)
+    return last
 
 
 def train_and_score(qlib_dir: Path) -> tuple[pd.Series, pd.Series, pd.Timestamp, str]:
@@ -163,6 +195,18 @@ def train_and_score(qlib_dir: Path) -> tuple[pd.Series, pd.Series, pd.Timestamp,
     return day_scores, last_close, latest, str(train_end.date())
 
 
+def load_vol_thin(qlib_dir: Path, symbols: list[str], last_close: pd.Series, latest: pd.Timestamp) -> pd.DataFrame:
+    """vol_thin_ranks over every scored name with a real close >= MIN_LAST_CLOSE (qlib already initialised)."""
+    from qlib.data import D
+
+    start = D.calendar(end_time=str(latest.date()))[-(max(VOL_WINDOWS) + 5)]
+    f = D.features(symbols, ["$close", "$volume"], start_time=start, end_time=latest)
+    close = f["$close"].unstack(level="instrument").sort_index()
+    volume = f["$volume"].unstack(level="instrument").sort_index()
+    eligible = [s for s in symbols if last_close.get(s, 0) >= MIN_LAST_CLOSE]
+    return vol_thin_ranks(close, volume, eligible)
+
+
 def log_ranking(table: pd.DataFrame, as_of: str, archive_dir: Path = ARCHIVE_DIR) -> None:
     """Record the published ranking for the forward review; one copy per as_of date."""
     archive_dir.mkdir(parents=True, exist_ok=True)
@@ -185,6 +229,7 @@ def bottom_list(
     last_close: pd.Series,
     size: int = LIST_SIZE,
     min_close: float = LIST_MIN_CLOSE,
+    vol_thin: pd.DataFrame | None = None,
 ) -> list[dict]:
     """Price filter first, then the *size* lowest-ranked of what is left.
 
@@ -196,11 +241,30 @@ def bottom_list(
     eligible = table.assign(close=close)
     eligible = eligible[eligible["close"] >= min_close].sort_values("score")
     picked = eligible.head(size)
-    return [
+    out = [
         {"symbol": r.symbol, "score": float(r.score), "rank_pct": float(r.rank_pct),
          "close": round(float(r.close), 2), "position": i + 1, "eligible": int(len(eligible))}
         for i, r in enumerate(picked.itertuples())
     ]
+    if vol_thin is not None:
+        for row in out:
+            if row["symbol"] in vol_thin.index:
+                v = vol_thin.loc[row["symbol"]]
+                row.update(vol_thin=bool(v["vol_thin"]), vol_rank=round(float(v["vol_rank"]), 3),
+                           liq_rank=round(float(v["liq_rank"]), 3))
+    return out
+
+
+def log_vol_thin(table: pd.DataFrame, vol_thin: pd.DataFrame, as_of: str, archive_dir: Path = ARCHIVE_DIR) -> None:
+    """The subset flag for every ranked name, one copy per as_of date: what ml-vol-thin-forward scores."""
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    log = archive_dir / "ml_vol_thin_log.csv"
+    if log.exists() and as_of in set(pd.read_csv(log, usecols=["as_of"])["as_of"].astype(str)):
+        return
+    rows = vol_thin.reindex(table["symbol"]).dropna(subset=["vol_rank"])
+    rows = rows.assign(as_of=as_of, symbol=rows.index)
+    rows[["as_of", "symbol", "vol_rank", "liq_rank", "vol_thin"]].to_csv(
+        log, mode="a", header=not log.exists(), index=False)
 
 
 def log_bottom(bottom: list[dict], as_of: str, archive_dir: Path = ARCHIVE_DIR) -> None:
@@ -239,7 +303,8 @@ def run(qlib_dir: Path = QLIB_DIR, out_dir: Path = OUT_DIR, do_upload: bool = Tr
     out_dir.mkdir(parents=True, exist_ok=True)
     csv_path, meta_path = out_dir / CSV_NAME, out_dir / META_NAME
     table.to_csv(csv_path, index=False)
-    bottom = bottom_list(table, last_close)
+    vol_thin = load_vol_thin(qlib_dir, list(scores.index), last_close, latest)
+    bottom = bottom_list(table, last_close, vol_thin=vol_thin)
     meta = {
         "as_of": str(latest.date()),
         "generated": datetime.now().isoformat(timespec="seconds"),
@@ -255,6 +320,7 @@ def run(qlib_dir: Path = QLIB_DIR, out_dir: Path = OUT_DIR, do_upload: bool = Tr
 
     log_ranking(table, str(latest.date()))
     log_bottom(bottom, str(latest.date()))
+    log_vol_thin(table, vol_thin, str(latest.date()))
 
     logger.info("%d small/mid caps ranked as of %s; bottom list: %s",
                 meta["names"], meta["as_of"], ", ".join(b["symbol"] for b in bottom))

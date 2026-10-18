@@ -218,6 +218,9 @@ def describe_rows(info: dict, market: dict[str, dict]) -> list[dict]:
                 + f" | ${price:.2f} ({_pct(m.get('chg_1d'), True)})" if price is not None
                 else f"{s} {m.get('shortName', '')}".strip() + f" | ${b['close']:.2f} at ranking")
         head += f" | ML score {b['score']:+.4f}, #{b.get('position', '?')} lowest of {b.get('eligible', '?')} over ${info['list_min_close']:.0f}"
+        # Where the model ranks better (ml-vol-thin-better-us): top third by predicted volatility, below median $ volume
+        if b.get("vol_thin"):
+            head += " | high vol, thin trading: ML more reliable"
 
         hi, lo = _num(m.get("fiftyTwoWeekHigh")), _num(m.get("fiftyTwoWeekLow"))
         off_high = f"{price / hi - 1:+.0%} from high" if price and hi else ""

@@ -131,3 +131,16 @@ def test_fresh_ranking_from_an_old_model_is_not_shown(tmp_path: Path) -> None:
         assert "trained only through" in text and "AAA" not in text
     ok = load_avoid(str(_publish(tmp_path)), today=date(2026, 10, 6))
     assert ok["status"] == "ok" and ok["training_lag_days"] == 15
+
+
+def test_vol_thin_names_are_tagged(tmp_path: Path) -> None:
+    meta = _publish(tmp_path)
+    payload = json.loads(meta.read_text(encoding="utf-8"))
+    payload["bottom"][0]["vol_thin"] = True
+    payload["bottom"][1]["vol_thin"] = False
+    meta.write_text(json.dumps(payload), encoding="utf-8")
+    info = load_avoid(str(meta), today=date(2026, 10, 6))
+    attach_market_data(info, fetch=lambda s: market_data(s, history=_history, info=_info, today=date(2026, 10, 6)))
+    heads = [r["head"] for r in info["rows"]]
+    assert heads[0].endswith("high vol, thin trading: ML more reliable")
+    assert "ML more reliable" not in heads[1]
