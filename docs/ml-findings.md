@@ -81,6 +81,15 @@ overlap the walk-forward's last windows, so this is description, not a test.
   bottom-tail warning on the report's tickers (all S&P 500) would mislead.
 - Delay costs little: Rank IC +0.0292 acted on next open, +0.0247 four
   sessions later. Weekly predictions are enough.
+- **No "ML more reliable" tag in the US (2026-10-18,
+  `scripts/ml_vol_liquidity_us.py`).** The A-share model ranks much better
+  among high-volatility, liquid names (IC 0.130 vs 0.055) and that report tags
+  them. Replicated on the broad_pit walk-forward predictions: inside that
+  subset IC +0.053 (t 5.21), elsewhere +0.059 -- no better (difference t
+  -0.73). Volatility helps here too (IC by volatility third 0.027 / 0.017 /
+  0.082), but liquidity runs the other way: within today's top 3000 the model
+  is best on thinly traded names (illiquid half 0.080, liquid half 0.030).
+  Described, not tested: a volatile-and-illiquid tag would be a new hypothesis.
 
 ## The difference is real, not noise
 
