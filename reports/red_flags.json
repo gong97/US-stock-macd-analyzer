@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-17T15:35:45+00:00",
+ "generated_at": "2026-10-19T19:20:25+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "stocks": {
   "AAPL": {
@@ -13,6 +13,19 @@
     "Capex trajectory uncertainty: if the current ~$39–46B TTM run rate (vs. $12.7B FY2025) proves structural rather than temporary, steady-state FCFF — and this valuation — would be materially lower than…",
     "Leadership transition: Tim Cook's handover to John Ternus (effective Sep 1, 2026) introduces strategic-continuity risk during an active AI-capex and capital-allocation inflection.",
     "Litigation/antitrust: ongoing DOJ antitrust case and EU Digital Markets Act enforcement directly threaten App Store economics, a key Services profit pool."
+   ]
+  },
+  "MSFT": {
+   "date": "2026-10-19",
+   "name": "Microsoft Corporation",
+   "confidence": "Medium",
+   "report": "reports/2026/10/MSFT_20261019.md",
+   "flags": [],
+   "company_risks": [
+    "Capex trajectory: FY2026 capex (property & equipment) of ~$116B, up ~80% YoY, with additional off-balance-sheet-style commitments (finance leases, equity-method AI investments). If elevated spending p…",
+    "AI monetization lag/overbuild risk: Azure/AI capacity is being built ahead of confirmed demand in some cases; a slower-than-expected ramp in AI-driven revenue would leave the company with high depreci…",
+    "Equity-method investment volatility: OpenAI- and Anthropic-related gains/losses have already moved reported net income materially quarter to quarter (a ~$3.1B OpenAI-related loss drag in one quarter,…",
+    "Dilution/SBC: SBC is a declining share of revenue (good trend), but buybacks ($16.7–22.3B depending on which cash-flow line is used) are running well below SBC + dividends + capex combined, so net sha…"
    ]
   }
  }
