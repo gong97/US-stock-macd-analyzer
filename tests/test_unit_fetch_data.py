@@ -79,3 +79,21 @@ class TestFetchDataException:
             result = fetch_data("MSFT", period=300)
 
         assert result is None
+
+
+class TestFetchDataDropsRowsWithoutClose:
+    """Yahoo can return the latest session with no close yet (2026-10-19, 'close nan' in the report)."""
+
+    def test_trailing_nan_close_row_is_dropped(self) -> None:
+        idx = pd.to_datetime(["2026-10-16", "2026-10-19"])
+        raw = pd.DataFrame({"Open": [1.0, 2.0], "High": [1.0, 2.0], "Low": [1.0, 2.0],
+                            "Close": [343.46, float("nan")], "Volume": [10, 0]}, index=idx)
+        with patch.dict(sys.modules, {"yfinance": _make_yfinance_mock(download_return=raw)}):
+            result = fetch_data("AAPL", period=300)
+        assert list(result.index) == [pd.Timestamp("2026-10-16")]
+        assert result["close"].iloc[-1] == 343.46
+
+    def test_all_nan_close_returns_none(self) -> None:
+        raw = pd.DataFrame({"Close": [float("nan")]}, index=pd.to_datetime(["2026-10-19"]))
+        with patch.dict(sys.modules, {"yfinance": _make_yfinance_mock(download_return=raw)}):
+            assert fetch_data("AAPL", period=300) is None

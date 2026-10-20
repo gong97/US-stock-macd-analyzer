@@ -263,7 +263,20 @@ def fetch_data(
         logger.warning("fetch_data: yfinance returned no data for %s", ticker)
         return None
 
-    return normalize_dataframe(df)
+    df = normalize_dataframe(df)
+    # Yahoo sometimes returns the latest session as a row with no close yet
+    # (seen in the 20:30 ET report on 2026-10-19: "close nan" across the
+    # report). A NaN last bar also poisons every indicator computed on it,
+    # so drop such rows here rather than guarding each consumer.
+    if "close" in df.columns:
+        dropped = int(df["close"].isna().sum())
+        if dropped:
+            logger.info("fetch_data: dropped %d row(s) without a close for %s", dropped, ticker)
+            df = df[df["close"].notna()]
+        if df.empty:
+            logger.warning("fetch_data: no rows with a close for %s", ticker)
+            return None
+    return df
 
 
 def normalize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
