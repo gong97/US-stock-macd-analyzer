@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-20T18:02:11+00:00",
+ "generated_at": "2026-10-21T18:09:33+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "stocks": {
   "AAPL": {
@@ -28,6 +28,19 @@
     "AWS growth deceleration from its current 37% pace back toward historical mid-20s%, which would remove the main margin-mix tailwind.",
     "Heavy reliance on 10b5-1 executive selling with zero offsetting open-market insider buying provides no incremental conviction signal.",
     "Continued SBC-driven share dilution, even though the SBC/revenue ratio looks moderate and declining based on (unverified) aggregator data."
+   ]
+  },
+  "GOOGL": {
+   "date": "2026-10-21",
+   "name": "Alphabet Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/10/GOOGL_20261021.md",
+   "flags": [],
+   "company_risks": [
+    "Capex-ROI risk: FY2026 capex guidance of $195–205B (more than double FY2025's $91.4B) with further increases guided for 2027. If AI infrastructure investment does not convert into proportionate revenu…",
+    "Earnings-quality / GAAP distortion: a large and growing share of reported net income (H1 FY2026: a substantial portion of $174.8B) comes from unrealized mark-to-market gains on strategic equity stakes…",
+    "Advertising concentration: >70% of FY2025 revenue came from online advertising (10-K); a macro slowdown or ad-market share loss to AI-native competitors would disproportionately hit the core business.",
+    "Dilution/SBC: moderate at ~6.4% of TTM revenue — not currently a red flag, but worth monitoring as AI talent competition intensifies."
    ]
   },
   "MSFT": {
