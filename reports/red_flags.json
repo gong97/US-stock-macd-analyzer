@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-23T10:51:49+00:00",
+ "generated_at": "2026-10-23T18:01:19+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -60,6 +60,24 @@
     "AI monetization lag/overbuild risk: Azure/AI capacity is being built ahead of confirmed demand in some cases; a slower-than-expected ramp in AI-driven revenue would leave the company with high depreci…",
     "Equity-method investment volatility: OpenAI- and Anthropic-related gains/losses have already moved reported net income materially quarter to quarter (a ~$3.1B OpenAI-related loss drag in one quarter,…",
     "Dilution/SBC: SBC is a declining share of revenue (good trend), but buybacks ($16.7–22.3B depending on which cash-flow line is used) are running well below SBC + dividends + capex combined, so net sha…"
+   ]
+  },
+  "NVDA": {
+   "date": "2026-10-23",
+   "name": "NVIDIA Corporation",
+   "confidence": "Medium",
+   "report": "reports/2026/10/NVDA_20261023.md",
+   "flags": [
+    "Net income vs. OCF: FY2026 net income ($120.1B) is *below* OCF ($102.7B is actually below net income — ratio 1.17x), reflecting large non-cash mark-to-market gains on equity investments (including Int…"
+   ],
+   "flag_kinds": [
+    "other"
+   ],
+   "company_risks": [
+    "Customer concentration: top five hyperscale/cloud customers are a little over 50% of revenue; any pause or slowdown in AI capex from Microsoft, Google, Amazon, Meta, Oracle, or similar would have an o…",
+    "Customer in-house silicon: several large customers (hyperscalers) are developing custom AI accelerators; the 10-K explicitly names this as a competitive risk alongside AMD and Intel.",
+    "Inventory/write-down risk: inventory grew ~112% y/y in FY2026 against 65.6% revenue growth, and the company already took a $4.5B H20-related write-down in FY2026 following an abrupt export-policy chan…",
+    "Capital allocation tension: simultaneously raising $25B+ of new long-term debt while repurchasing nearly $80B of stock over FY2026+H1 FY2027 is unusual for a company with $62B+ of cash; warrants monit…"
    ]
   }
  }
