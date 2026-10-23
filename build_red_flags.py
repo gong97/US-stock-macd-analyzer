@@ -15,6 +15,19 @@ Port of Macd-Qlib-Analyzer build_red_flags.py (the A-share version), adapted to 
 - Each item is cut to 200 characters; at most 6 flags and 4 risks. An empty list means nothing was written
   in a recognisable form, not that there is no risk.
 
+Kinds (flag_kinds, one per flag; added 2026-10-23 together with the A-share version): DSA used to turn the
+model's "✅ no major negatives" into ⚠️ whenever a report had any flag. The user agreed to narrow that but
+keep a warning, so each flag is classified:
+    major    restatement, material weakness, going concern, qualified/adverse opinion, auditor change,
+             SEC/DOJ investigation, fraud, delisting, default -- these contradict "no major negatives" and
+             DSA still flips the tick. Not backtested (too rare); treated as material by convention.
+    other    everything else, e.g. receivables or inventory outgrowing revenue. DSA keeps the tick and adds
+             a separate warning line. The A-share test of the cash-flow / inventory / receivables flags
+             (Macd-Qlib earnings_quality_drawdown) was never replicated on US data, so there is no "tested"
+             kind here and no test note is attached.
+Negated phrases ("no goodwill, going-concern, or audit-opinion red flags surfaced") are dropped before
+classifying, and lines whose only flag words are negated are not flags at all.
+
 Usage:
     python build_red_flags.py
 """
@@ -44,9 +57,31 @@ FLAG_WORD_RE = re.compile(
 )
 NEGATED_RE = re.compile(
     r"\bno (?:material |significant )?(?:red flag|material weakness|going[- ]concern|restatement)|"
+    # "No goodwill, going-concern, or audit-opinion red flags surfaced" (AMZN, 2026-10)
+    r"\bno\b[^.;:]{0,80}\bred flags?\b|"
     r"\bnone\b|not (?:found|present|applicable)|\bclean (?:audit|opinion)|0 critical|✅",
     re.I,
 )
+MAJOR_RE = re.compile(
+    r"restat|material weakness|going[- ]concern|qualified opinion|adverse opinion|disclaimer of opinion|"
+    r"auditor (?:change|resign|dismiss)|\b(?:SEC|DOJ)\b[^.;]{0,30}(?:investigat|enforcement|subpoena|charge)|"
+    r"wells notice|fraud|delist|(?:debt |payment |covenant )(?:default|breach)|bankrupt|chapter 11",
+    re.I,
+)
+# "No material weakness and no restatement" must not count as major
+NEGATED_MAJOR_RE = re.compile(
+    r"\b(?:no|not|without|never)\b[^.;:]{0,40}?(?:restat\w*|material weakness(?:es)?|going[- ]concern|fraud|"
+    r"qualified opinion|adverse opinion)",
+    re.I,
+)
+KIND_NOTES = {
+    "major": "Governance / accounting events (not backtested; treated as material by convention)",
+    "other": "Untested financial note",
+}
+
+
+def classify_flag(text: str) -> str:
+    return "major" if MAJOR_RE.search(NEGATED_MAJOR_RE.sub("", text)) else "other"
 GAP_RE = re.compile(r"\bN/?A\b|not available|could not be (?:found|confirmed|retrieved)|unavailable", re.I)
 BOLD_LABEL_RE = re.compile(r"^\*\*([^*]+)\*\*:?\s*$")
 
@@ -145,17 +180,20 @@ def build() -> dict:
         if ticker in latest and latest[ticker]["report"] >= md_path.as_posix():
             continue
         text = md_path.read_text(encoding="utf-8")
+        flags = extract_red_flags(text)
         latest[ticker] = {
             "date": parsed["valuation_date"],
             "name": parsed["name"],
             "confidence": parsed["confidence"],
             "report": md_path.relative_to(REPORTS_DIR.parent).as_posix(),
-            "flags": extract_red_flags(text),
+            "flags": flags,
+            "flag_kinds": [classify_flag(f) for f in flags],
             "company_risks": extract_company_risks(text),
         }
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
+        "kind_notes": KIND_NOTES,
         "stocks": dict(sorted(latest.items())),
     }
 

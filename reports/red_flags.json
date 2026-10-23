@@ -1,6 +1,10 @@
 {
- "generated_at": "2026-10-22T18:05:54+00:00",
+ "generated_at": "2026-10-23T10:51:49+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
+ "kind_notes": {
+  "major": "Governance / accounting events (not backtested; treated as material by convention)",
+  "other": "Untested financial note"
+ },
  "stocks": {
   "AAPL": {
    "date": "2026-10-17",
@@ -8,6 +12,7 @@
    "confidence": "Medium",
    "report": "reports/2026/10/AAPL_20261017.md",
    "flags": [],
+   "flag_kinds": [],
    "company_risks": [
     "iPhone concentration: ~50% of FY2025 revenue in a single product line exposed to replacement-cycle timing and China demand/tariff dynamics.",
     "Capex trajectory uncertainty: if the current ~$39–46B TTM run rate (vs. $12.7B FY2025) proves structural rather than temporary, steady-state FCFF — and this valuation — would be materially lower than…",
@@ -20,9 +25,8 @@
    "name": "Amazon.com, Inc.",
    "confidence": "Medium",
    "report": "reports/2026/10/AMZN_20261020.md",
-   "flags": [
-    "No goodwill, going-concern, or audit-opinion red flags surfaced in the search; Amazon carries an investment-grade balance sheet and the ~68.8% institutional ownership (per feed) and 0.9% short interes…"
-   ],
+   "flags": [],
+   "flag_kinds": [],
    "company_risks": [
     "AI capex ($220B 2026 guide) continuing to outrun the growth/margin benefit it is meant to fund, keeping FCF depressed longer than the market currently assumes.",
     "AWS growth deceleration from its current 37% pace back toward historical mid-20s%, which would remove the main margin-mix tailwind.",
@@ -36,6 +40,7 @@
    "confidence": "Medium",
    "report": "reports/2026/10/GOOGL_20261021.md",
    "flags": [],
+   "flag_kinds": [],
    "company_risks": [
     "Capex-ROI risk: FY2026 capex guidance of $195–205B (more than double FY2025's $91.4B) with further increases guided for 2027. If AI infrastructure investment does not convert into proportionate revenu…",
     "Earnings-quality / GAAP distortion: a large and growing share of reported net income (H1 FY2026: a substantial portion of $174.8B) comes from unrealized mark-to-market gains on strategic equity stakes…",
@@ -49,6 +54,7 @@
    "confidence": "Medium",
    "report": "reports/2026/10/MSFT_20261019.md",
    "flags": [],
+   "flag_kinds": [],
    "company_risks": [
     "Capex trajectory: FY2026 capex (property & equipment) of ~$116B, up ~80% YoY, with additional off-balance-sheet-style commitments (finance leases, equity-method AI investments). If elevated spending p…",
     "AI monetization lag/overbuild risk: Azure/AI capacity is being built ahead of confirmed demand in some cases; a slower-than-expected ramp in AI-driven revenue would leave the company with high depreci…",
