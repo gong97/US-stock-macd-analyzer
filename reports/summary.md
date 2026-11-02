@@ -1,11 +1,12 @@
 # Valuation Summary
 
-Generated 2026-10-23 18:01 | 5 ticker(s), latest report each
+Generated 2026-11-02 22:23 | 6 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
 | Ticker | Company | Date | Bear | Base | Bull | Price | Implied upside | Confidence |
 |---|---|---|---:|---:|---:|---:|---:|---|
+| TSLA | Tesla, Inc. | 2026-11-02 | $16.80 | $21.48 | $49.15 | $403.82 | (94.7%) | Medium |
 | MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
 | GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |
