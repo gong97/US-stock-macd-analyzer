@@ -1,12 +1,13 @@
 # Valuation Summary
 
-Generated 2026-11-03 20:09 | 7 ticker(s), latest report each
+Generated 2026-11-04 20:33 | 8 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
 | Ticker | Company | Date | Bear | Base | Bull | Price | Implied upside | Confidence |
 |---|---|---|---:|---:|---:|---:|---:|---|
 | TSLA | Tesla, Inc. | 2026-11-02 | $16.80 | $21.48 | $49.15 | $403.82 | (94.7%) | Medium |
+| BRK-B | Berkshire Hathaway Inc. | 2026-11-04 | $476 | $559 | $652 | $578.85 | −3.4% | Medium |
 | JPM | JPMorgan Chase & Co. | 2026-11-03 | $273 | $313 | $353 | $337.55 | -7.2% | Medium |
 | MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
