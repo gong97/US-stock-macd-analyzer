@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-05T20:43:30+00:00",
+ "generated_at": "2026-11-06T20:04:32+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -32,6 +32,24 @@
     "AWS growth deceleration from its current 37% pace back toward historical mid-20s%, which would remove the main margin-mix tailwind.",
     "Heavy reliance on 10b5-1 executive selling with zero offsetting open-market insider buying provides no incremental conviction signal.",
     "Continued SBC-driven share dilution, even though the SBC/revenue ratio looks moderate and declining based on (unverified) aggregator data."
+   ]
+  },
+  "AVGO": {
+   "date": "2026-11-06",
+   "name": "Broadcom Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/11/AVGO_20261106.md",
+   "flags": [
+    "Goodwill: At 120% of equity, goodwill is concentrated risk from the Broadcom/CA/Symantec/VMware acquisition history. No impairment has been taken; this is worth monitoring but is not, by itself, a red…"
+   ],
+   "flag_kinds": [
+    "other"
+   ],
+   "company_risks": [
+    "Customer concentration in AI silicon. Custom-accelerator revenue is reportedly concentrated in roughly five hyperscale/AI-lab customers (Google, Meta, ByteDance, Anthropic, and historically-rumored ot…",
+    "\"Circular financing\" scrutiny. Analyst commentary (Oct 2026) has flagged concerns about the structure of AI-lab customer commitments (e.g., Anthropic) funded partly by the same ecosystem of AI-infrast…",
+    "Goodwill concentration. Goodwill is 120% of total equity following the VMware/CA/Symantec acquisition history; no impairment currently, but this is a balance-sheet tail risk if software-segment growth…",
+    "Dilution from SBC. SBC is 11.8% of revenue; buybacks have been offsetting but not reversing share-count growth (~15% over 5 years)."
    ]
   },
   "BF-B": {

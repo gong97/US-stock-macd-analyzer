@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-05 20:43 | 9 ticker(s), latest report each
+Generated 2026-11-06 20:04 | 10 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -13,6 +13,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
 | GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |
+| AVGO | Broadcom Inc. | 2026-11-06 | $168.49 | $226.97 | $374.60 | $292.44 | −22.4% | Medium |
 | AMZN | Amazon.com, Inc. | 2026-10-20 | $142.76 | $190.41 | $244.82 | $262.66 | -27.5% | Medium |
 | AAPL | Apple Inc. | 2026-10-17 | $158.0 | $202.5 | $244.5 | $343.46 | −41.0% | Medium |
 
