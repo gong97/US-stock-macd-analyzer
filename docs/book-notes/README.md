@@ -10,4 +10,5 @@
 | [Chan《Quantitative Trading》](chan-quantitative-trading.md) | 方法论大部分项目已经做到；**交易成本是盲点**，已确认的边都在小盘股 | 成本后复核 `reversal-us-broad`；生产函数的截断测试 |
 | [Ord《Secret Science of Price and Volume》](ord-secret-science-of-price-and-volume.md) | 量价规则的基础现象几乎都已被否定；增量很小 | Spring（优先级最低，不建议） |
 | [Graham《证券分析》](graham-security-analysis.md) | **与已确认的估值因子方向一致**：边在贵的一端，集中持仓失败 | E5/P（多年平均收益）对 EP 的配对 IC 检验 |
+| [吴迪《完胜股市》](wudi-wansheng-gushi.md) | A 股炒作套路；核心规则已被否定，依赖付费软件、不可复现 | 「抗跌率先起动」，等「低位跑赢」前瞻结果 |
 | [Soros《金融炼金术》](soros-alchemy-of-finance.md) | 框架性，大多不可直接检验；A 股无中期动量 | 净股本扩张因子（A 股先做） |
