@@ -1,6 +1,6 @@
 # 读书笔记
 
-原书在 `C:\Users\gong_\OneDrive\Documents\inversting books`，文字版已提取到 `C:\MGCode\book-text\`（不在仓库里）。扫描版暂不读。
+原书在 `C:\Users\gong_\OneDrive\Documents\inversting books`，文字版已提取到 `C:\MGCode\book-text\`（不在仓库里）。扫描版暂不读。《因子投资：方法与实践》原书还没找到，笔记来自用户贴的 §4.3 原文和一份 GitHub 学习笔记。
 
 原则：书中的规则只当**待检验的假设**，过了置换检验才算数。每份笔记都把书中主张和两个仓库的研究账本（`A:` = Macd-Qlib-Analyzer，`US:` = 本仓库）对照。
 
@@ -12,3 +12,4 @@
 | [Graham《证券分析》](graham-security-analysis.md) | **与已确认的估值因子方向一致**：边在贵的一端，集中持仓失败 | E5/P（多年平均收益）对 EP 的配对 IC 检验 |
 | [吴迪《完胜股市》](wudi-wansheng-gushi.md) | A 股炒作套路；核心规则已被否定，依赖付费软件、不可复现 | 「抗跌率先起动」，等「低位跑赢」前瞻结果 |
 | [Soros《金融炼金术》](soros-alchemy-of-finance.md) | 框架性，大多不可直接检验；A 股无中期动量 | ~~净股本扩张因子~~：A 股已测，扣规模/估值/过去涨跌后不成立（A:`share-issuance`） |
+| [石川等《因子投资：方法与实践》](shi-factor-investing.md) | A 股的价值和盈利轮流有效，解释了项目里 EP 最弱、BP 最强；估值综合分三项平均是对的；规模效应 2017 年后失效 | 1 个月异常换手率（扣掉反转，先读 §3.8、§4.2）；ROE 对 BP 的增量 |
