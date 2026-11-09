@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-06T20:04:32+00:00",
+ "generated_at": "2026-11-09T23:04:27+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -18,6 +18,20 @@
     "Capex trajectory uncertainty: if the current ~$39–46B TTM run rate (vs. $12.7B FY2025) proves structural rather than temporary, steady-state FCFF — and this valuation — would be materially lower than…",
     "Leadership transition: Tim Cook's handover to John Ternus (effective Sep 1, 2026) introduces strategic-continuity risk during an active AI-capex and capital-allocation inflection.",
     "Litigation/antitrust: ongoing DOJ antitrust case and EU Digital Markets Act enforcement directly threaten App Store economics, a key Services profit pool."
+   ]
+  },
+  "AMD": {
+   "date": "2026-11-09",
+   "name": "Advanced Micro Devices, Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/11/AMD_20261109.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Execution risk on the MI450/Helios rack-scale AI platform ramp — any slip (one was rumored and disputed in January 2026) directly threatens the growth assumptions baked into both the DCF bull case and…",
+    "Customer concentration in AI compute (large single agreements, e.g., the reported Meta ~$100bn/6GW deal) — a renegotiation, delay, or cancellation by one or two hyperscaler customers would be material",
+    "Goodwill ($25.5bn, 37% of equity, mostly Xilinx/Pensando) — impairment risk if those acquired businesses underperform",
+    "Continued heavy, scheduled insider selling (10b5-1) by the CEO is routine but adds a persistent, known source of share supply"
    ]
   },
   "AMZN": {
