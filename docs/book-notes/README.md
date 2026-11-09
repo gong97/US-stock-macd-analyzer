@@ -1,0 +1,13 @@
+# 读书笔记
+
+原书在 `C:\Users\gong_\OneDrive\Documents\inversting books`，文字版已提取到 `C:\MGCode\book-text\`（不在仓库里）。扫描版暂不读。
+
+原则：书中的规则只当**待检验的假设**，过了置换检验才算数。每份笔记都把书中主张和两个仓库的研究账本（`A:` = Macd-Qlib-Analyzer，`US:` = 本仓库）对照。
+
+| 书 | 结论 | 候选 |
+|---|---|---|
+| [Elder《交易为生》](elder-trading-for-a-living.md) | 背离、MACD 交叉等规则已被否定；三重滤网的结构（长周期定方向、短周期等回调）没测过 | 三重滤网（仅美股，先验弱） |
+| [Chan《Quantitative Trading》](chan-quantitative-trading.md) | 方法论大部分项目已经做到；**交易成本是盲点**，已确认的边都在小盘股 | 成本后复核 `reversal-us-broad`；生产函数的截断测试 |
+| [Ord《Secret Science of Price and Volume》](ord-secret-science-of-price-and-volume.md) | 量价规则的基础现象几乎都已被否定；增量很小 | Spring（优先级最低，不建议） |
+| [Graham《证券分析》](graham-security-analysis.md) | **与已确认的估值因子方向一致**：边在贵的一端，集中持仓失败 | E5/P（多年平均收益）对 EP 的配对 IC 检验 |
+| [Soros《金融炼金术》](soros-alchemy-of-finance.md) | 框架性，大多不可直接检验；A 股无中期动量 | 净股本扩张因子（A 股先做） |
