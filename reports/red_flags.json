@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-09T23:04:27+00:00",
+ "generated_at": "2026-11-10T20:32:04+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -175,6 +175,20 @@
     "Margin compression: automotive gross margin ex-credits, while improved YoY (15.4%→18.1%), remains well below the 25%+ levels Tesla posted in 2021-2022.",
     "Capex/FCF risk: implied TTM capex ($13.7B) is running far above FY2025's ($8.5B); public CFO commentary pointed to free cash flow staying under pressure through 2026 as AI/compute and Optimus capex ra…",
     "Dilution/governance: diluted shares outstanding rose from ~3.2B (FY2024) to 3.95B, driven by the CEO pay-package option structure (grant-date value reported around $158B), not buybacks. Further vestin…"
+   ]
+  },
+  "TSM": {
+   "date": "2026-11-10",
+   "name": "Taiwan Semiconductor Manufacturing Company Limited",
+   "confidence": "Medium",
+   "report": "reports/2026/11/TSM_20261110.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Margin dilution from the 2nm ramp (guided 3–4 ppts) and overseas fabs (Arizona/Japan/Germany, guided 2–4 ppts widening over time)",
+    "Customer concentration: HPC/AI (dominated by a small number of large fabless customers) is now the majority of revenue; any slowdown in hyperscaler AI capex or a share shift (e.g., a major customer du…",
+    "Execution risk on the ~$165B+ committed Arizona buildout (labor, water, and visa constraints have been publicly flagged)",
+    "Capex intensity (~30–37% of revenue) structurally compresses free cash flow for the duration of the buildout"
    ]
   }
  }
