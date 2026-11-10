@@ -326,6 +326,7 @@ miss reads as "new idea" and the closed line gets run again.
 | ML ranks inside the high-volatility, liquid subset (pair of ml-vol-liq-better-us) | IC(S) +0.0534 vs IC(R) +0.0594; A-share IC(S) +0.130 (t 9.03); t=+5.21 (threshold 2.24); 9/9 windows, halves +0.067 / +0.040 | [scripts/ml_vol_liquidity_us.py](../scripts/ml_vol_liquidity_us.py) |
 | ML ranks better among high-volatility, thinly traded names than among the rest (2019-2021 confirmation) | IC(S) - IC(R) +0.0378 (S +0.066, R +0.029), 2019-2021 out of sample; t=+3.50 (threshold 1.96); 5/6 windows, halves +0.021 / +0.055 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
 | ML ranks inside the high-volatility, thinly traded subset (pair of ml-vol-thin-better-us) | IC(S) +0.0664; bottom score quintile inside S -0.055 percentile (t -6.32); t=+6.68 (threshold 2.24); 6/6 windows, halves +0.046 / +0.087 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
+| Shorting the ML bottom-10 small/mid caps for 10 sessions, IWM-hedged, pays after spread and borrow cost (mean) | mean 10-session net short P&L +1.67% per name at f = 5% (gross +2.19%, t 2.78); break-even borrow fee 48% a year (halves 66% / 30%); t=+2.12 (threshold 1.96); 61% of weeks positive; 72% of 18 quarters positive; halves +0.0239 / +0.0095 | [scripts/ml_short_cost.py](../scripts/ml_short_cost.py) |
 
 ### Forward reviews pending
 

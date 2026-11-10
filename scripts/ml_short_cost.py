@@ -172,6 +172,33 @@ Amendment (2026-11-10, written while coding, before any number against IWM was c
 6. --limit-weeks N keeps the first N weeks, prints the statistics, writes
    nothing and makes no verdict and no null (the null needs > 42 weeks).
 
+Result (2026-11-10, docs/ml_short_cost.json; 202 weeks 2022-02 ~ 2026-06, 2020 name-weeks)
+------------------------------------------------------------------------------------------
+PASS, by a thin margin.
+
+    net, f = 5%     mean +0.01672 per 10 sessions, NW t 2.12 (threshold 1.96: the
+                    common-shift null's 97.5th pct was 1.22, median -1.14, so the
+                    floor binds); 61% of weeks and 72% of 18 quarters positive;
+                    halves +0.0239 / +0.0095
+    by year         2022 +0.037, 2023 +0.010, 2024 +0.005, 2025 +0.008, 2026 +0.033
+
+Reported only (cannot overturn the verdict):
+    gross +0.0219 (t 2.78); f = 0.5% +0.0185 (t 2.34); f = 20% +0.0109 (t 1.38);
+    2 x spreads +0.0138 (t 1.74); unhedged +0.0142 (t 1.41); |r| > 200% masked +0.0190
+    break-even borrow fee 48% a year; halves 66% / 30%; by year 99% / 30% / 18% / 25% / 90%
+    tail: worst 1% of name-weeks sum -21.8 vs total +33.8; 45 name-weeks below -50%,
+          11 below -100% (worst SMX week of 2025-11-28, -254%); worst week -29%
+          (2026-05-08); max drawdown of the cumulative weekly mean -79 points
+    spread tiers (daily $ volume): < $5M +0.5%, $5-20M +0.9%, $20-100M +2.9%,
+          >= $100M +2.4%; 'thin trading' (< $2M) +0.9% vs +1.8% for the rest
+    no listed name lacked a close at d+10: broad_pit holds only names listed today
+
+Reading: a hedged 10-session short of the list paid on average after costs, but
+the margin is gone at a 20% borrow fee or doubled spreads, comes mostly from the
+names trading over $20M a day, and the left tail is fat. Per "Decided in
+advance": the report's ML bottom-10 section gets one line (mean net at f = 5%,
+break-even fee), and the same rule joins ml-avoid-forward before a real short.
+
 Usage (run as a file: qlib may start worker processes)
 ------------------------------------------------------
     .\.venv\Scripts\python.exe scripts\ml_short_cost.py --limit-weeks 20   # smoke run, no verdict

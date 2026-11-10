@@ -1,0 +1,237 @@
+{
+  "config": {
+    "weeks": 202,
+    "weeks_shared_with_ml_put_horizon": 202,
+    "weeks_used": 202,
+    "test_span": [
+      "2022-02-04",
+      "2026-06-30"
+    ],
+    "iwm_cache": "C:\\Users\\gong_\\.qlib\\research\\ml_short_cost_iwm.parquet",
+    "limit_weeks": null,
+    "retrained": false
+  },
+  "net_f5": {
+    "weeks": 202,
+    "mean": 0.01672,
+    "nw_t": 2.12,
+    "weeks_positive": 0.609,
+    "halves": [
+      0.0239,
+      0.00954
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.722,
+    "by_year": {
+      "2022": 0.0365,
+      "2023": 0.00967,
+      "2024": 0.00514,
+      "2025": 0.0078,
+      "2026": 0.03289
+    }
+  },
+  "listed_name_weeks": {
+    "listed": 2020,
+    "with_return": 2020,
+    "no_close_at_d10": 0,
+    "of_which_collapse": 0,
+    "of_which_buyout": 0
+  },
+  "gross": {
+    "weeks": 202,
+    "mean": 0.02187,
+    "nw_t": 2.78,
+    "weeks_positive": 0.629,
+    "halves": [
+      0.02918,
+      0.01456
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.778,
+    "by_year": {
+      "2022": 0.0415,
+      "2023": 0.01527,
+      "2024": 0.01027,
+      "2025": 0.01306,
+      "2026": 0.03721
+    }
+  },
+  "net_f0.5": {
+    "weeks": 202,
+    "mean": 0.01847,
+    "nw_t": 2.34,
+    "weeks_positive": 0.614,
+    "halves": [
+      0.02565,
+      0.01129
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.722,
+    "by_year": {
+      "2022": 0.03825,
+      "2023": 0.01142,
+      "2024": 0.00689,
+      "2025": 0.00955,
+      "2026": 0.03464
+    }
+  },
+  "net_f20": {
+    "weeks": 202,
+    "mean": 0.01089,
+    "nw_t": 1.38,
+    "weeks_positive": 0.574,
+    "halves": [
+      0.01807,
+      0.00371
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.667,
+    "by_year": {
+      "2022": 0.03067,
+      "2023": 0.00384,
+      "2024": -0.00069,
+      "2025": 0.00196,
+      "2026": 0.02705
+    }
+  },
+  "net_f5_2x_spread": {
+    "weeks": 202,
+    "mean": 0.01378,
+    "nw_t": 1.74,
+    "weeks_positive": 0.584,
+    "halves": [
+      0.02083,
+      0.00674
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.667,
+    "by_year": {
+      "2022": 0.03371,
+      "2023": 0.00628,
+      "2024": 0.00221,
+      "2025": 0.00473,
+      "2026": 0.03076
+    }
+  },
+  "unhedged_short_f5": {
+    "weeks": 202,
+    "mean": 0.01421,
+    "nw_t": 1.41,
+    "weeks_positive": 0.55,
+    "halves": [
+      0.02669,
+      0.00173
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.667,
+    "by_year": {
+      "2022": 0.04537,
+      "2023": 0.00867,
+      "2024": -0.00102,
+      "2025": 0.00043,
+      "2026": 0.02254
+    }
+  },
+  "net_f5_abs_r_le_200pct": {
+    "weeks": 202,
+    "mean": 0.01904,
+    "nw_t": 2.41,
+    "weeks_positive": 0.614,
+    "halves": [
+      0.02603,
+      0.01204
+    ],
+    "quarters": 18,
+    "quarters_positive": 0.722,
+    "by_year": {
+      "2022": 0.0414,
+      "2023": 0.00967,
+      "2024": 0.00514,
+      "2025": 0.01327,
+      "2026": 0.03289
+    }
+  },
+  "breakeven_borrow_fee": {
+    "overall": 0.48,
+    "halves": [
+      0.6646,
+      0.2954
+    ],
+    "by_year": {
+      "2022": 0.9886,
+      "2023": 0.2988,
+      "2024": 0.1822,
+      "2025": 0.2505,
+      "2026": 0.8956
+    }
+  },
+  "tail": {
+    "worst_name_week": {
+      "name": "SMX",
+      "week": "2025-11-28",
+      "net": -2.5353,
+      "r": 2.5608
+    },
+    "sum_net_all_name_weeks": 33.78,
+    "sum_net_worst_1pct": -21.837,
+    "sum_net_worst_5pct": -59.484,
+    "sum_net_without_worst_1pct": 55.617,
+    "sum_net_without_worst_5pct": 93.264,
+    "worst_week": {
+      "week": "2026-05-08",
+      "mean_net": -0.2925
+    },
+    "max_drawdown_cum_weekly_mean": -0.791,
+    "name_weeks_net_below_-50pct": 45,
+    "name_weeks_net_below_-100pct": 11,
+    "name_weeks": 2020
+  },
+  "by_spread_tier": {
+    "< $5M": {
+      "name_weeks": 586,
+      "mean_net": 0.0053,
+      "mean_gross": 0.0135
+    },
+    "$5-20M": {
+      "name_weeks": 417,
+      "mean_net": 0.0085,
+      "mean_gross": 0.0137
+    },
+    "$20-100M": {
+      "name_weeks": 512,
+      "mean_net": 0.0293,
+      "mean_gross": 0.033
+    },
+    ">= $100M": {
+      "name_weeks": 505,
+      "mean_net": 0.0241,
+      "mean_gross": 0.0271
+    }
+  },
+  "squeeze_flags": {
+    "thin_trading": {
+      "name_weeks": 219,
+      "mean_net": 0.0092,
+      "mean_net_others": 0.0176
+    },
+    "squeeze_risk": "not computable: needs short-interest history, which free data lacks",
+    "earnings_inside_hold": "not computable: needs earnings-date history, which free data lacks"
+  },
+  "null": {
+    "draws": 161,
+    "weeks": 202,
+    "k_min_weeks": 21,
+    "q97_5": 1.22,
+    "median": -1.14,
+    "max": 1.49
+  },
+  "threshold": 1.96,
+  "checks": {
+    "mean_positive_and_t": true,
+    "quarters_share": true,
+    "halves_positive": true,
+    "enough_quarters": true
+  },
+  "pass": true,
+  "verdict": "PASS"
+}
