@@ -327,6 +327,7 @@ miss reads as "new idea" and the closed line gets run again.
 | ML ranks better among high-volatility, thinly traded names than among the rest (2019-2021 confirmation) | IC(S) - IC(R) +0.0378 (S +0.066, R +0.029), 2019-2021 out of sample; t=+3.50 (threshold 1.96); 5/6 windows, halves +0.021 / +0.055 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
 | ML ranks inside the high-volatility, thinly traded subset (pair of ml-vol-thin-better-us) | IC(S) +0.0664; bottom score quintile inside S -0.055 percentile (t -6.32); t=+6.68 (threshold 2.24); 6/6 windows, halves +0.046 / +0.087 | [scripts/ml_vol_illiquid_us.py](../scripts/ml_vol_illiquid_us.py) |
 | Shorting the ML bottom-10 small/mid caps for 10 sessions, IWM-hedged, pays after spread and borrow cost (mean) | mean 10-session net short P&L +1.67% per name at f = 5% (gross +2.19%, t 2.78); break-even borrow fee 48% a year (halves 66% / 30%); t=+2.12 (threshold 1.96); 61% of weeks positive; 72% of 18 quarters positive; halves +0.0239 / +0.0095 | [scripts/ml_short_cost.py](../scripts/ml_short_cost.py) |
+| US next-day range: HAR (mean of 5/20/60-session ATR) forecasts the next day's true range better than ATR20, without worse calibration (replication of A-share atr-har) | QLIKE gain +0.0080 (7% of A20's 0.122); state-bucket breach gap +6.4% -> +1.3%, level-bucket +7.5% -> +6.8%; breach rate A20 25.7% -> HAR 24.7%; t=+12.12 (threshold 1.96); 39/40 quarters positive; halves +0.0099 / +0.0061; top-liquidity fifth t 10.64, 40/40 | [scripts/replicate_atr_har.py](../scripts/replicate_atr_har.py) |
 
 ### Forward reviews pending
 
@@ -337,6 +338,7 @@ miss reads as "new idea" and the closed line gets run again.
 | Forward review: skill4 extreme-danger label (in the daily report) on data after registration | 2028-11-15 | [docs/forward_universe_sp500_20261005.txt](../docs/forward_universe_sp500_20261005.txt) |
 | Forward review: the weekly ML bottom-10 small/mid caps over $10 (daily report weak reference) | 2027-01-15 | [us_ml_publish.py](../us_ml_publish.py) |
 | Forward review: the 'high vol, thin trading: ML more reliable' tag on the report's ML bottom-10 section | 2027-04-20 | [us_ml_publish.py](../us_ml_publish.py) |
+| Forward review: US next-day range on HAR (QLIKE gain over ATR20 on the next day's true range) | 2027-05-20 | [scripts/replicate_atr_har.py](../scripts/replicate_atr_har.py) |
 <!-- ledger:end -->
 
 The US ledger starts 2026-09-28 with conclusions reached before this workflow

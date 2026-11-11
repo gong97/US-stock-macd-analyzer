@@ -83,6 +83,25 @@ Smoke (--count-only, run while writing these rules; no target size read)
 and 530 with y == 0; median 219 predictions per day, every day >= 50 (no day missing from the buckets).
 Predictions start at 2016-12-29, not 2016-01, because ATR250 needs 250 sessions after the 2015-01 data start.
 
+Result (2026-11-10; 300 stocks, 538,865 predictions, 2016-12-29 ~ 2026-11-05)
+--------------------------------------------------------------------------
+**HAR replicates (all six hold). The US DSA next-day range switches to HAR (daily_stock_analysis 4352604b).**
+    QLIKE gain d +0.0080 (7% of A20's mean 0.122), quarterly t +12.12 >= 1.96, 39/40 quarters positive,
+    halves +0.0099 / +0.0061
+    state-bucket breach gap  A20 +6.4% -> HAR +1.3% (no worse)
+    level-bucket breach gap  A20 +7.5% -> HAR +6.8% (no worse, barely smaller)
+    top-liquidity fifth      d +0.0074, t +10.64, 40/40 quarters positive
+Reported only:
+- Breach rate: A20 25.7% (up 13.4%, down 12.6%), HAR 24.7% (up 12.9%, down 12.1%), LR 24.6%. Top-liquidity
+  fifth: A20 26.7%, HAR 26.2% (1.5 points from the whole sample, < 2 -> the note uses 24.7%).
+- Next TR / f by state bucket (quiet -> agitated): A20 1.10 / 1.07 / 1.03 / 0.99 / 0.95, HAR 1.02 / 1.04 / 1.02 /
+  1.00 / 0.98, LR 0.83 -> 1.12 (over-shrinks, as in A-shares; LR d -0.0152, t -6.68).
+- By level bucket (ATR20 / close): A20 1.07 -> 0.97, HAR 1.05 -> 0.95; breach A20 28.9% -> 21.4%, HAR 27.3% -> 20.6%.
+  The cross-sectional bias (low-volatility names under-predicted) is barely touched by HAR here (A-shares: halved).
+Reading: same as A-shares. ATR20 under-predicts the next day for names quieter than their own norm by about 10%;
+averaging 5/20/60 removes most of it. Report effect: quiet names get a slightly wider range, agitated ones slightly
+narrower; overall about 1 day in 4 touches the range either way.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_atr_har.py --count-only
