@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-10 20:32 | 12 ticker(s), latest report each
+Generated 2026-11-11 20:14 | 13 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -10,6 +10,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | BF-B | Brown-Forman Corporation | 2026-11-05 | $27.14 | $38.68 | $54.80 | $30.89 | +25.2% | Medium |
 | BRK-B | Berkshire Hathaway Inc. | 2026-11-04 | $476 | $559 | $652 | $578.85 | −3.4% | Medium |
 | JPM | JPMorgan Chase & Co. | 2026-11-03 | $273 | $313 | $353 | $337.55 | -7.2% | Medium |
+| CRM | Salesforce, Inc. | 2026-11-11 | $126.17 | $198.57 | $287.23 | $217.58 | −8.7% | Medium |
 | MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
 | GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |

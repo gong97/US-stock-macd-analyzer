@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-10T20:32:04+00:00",
+ "generated_at": "2026-11-11T20:14:30+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -96,6 +96,24 @@
     "Capital-deployment risk: ~$365B of cash/T-Bills is a drag on reported ROE if left undeployed for an extended period, and a large, poorly-timed acquisition would be a key execution risk under new leade…",
     "Equity-method impairments: Kraft Heinz and Occidental Petroleum stakes drove writedowns in FY2025 (reported combined ≈$4.5B in press coverage, unconfirmed against the primary 10-K line item in this se…",
     "GEICO/insurance leadership transition: New GEICO CEO (Nancy Pierce) and the departure of long-time investment manager Todd Combs (to JPMorgan) add transition risk inside two important units."
+   ]
+  },
+  "CRM": {
+   "date": "2026-11-11",
+   "name": "Salesforce, Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/11/CRM_20261111.md",
+   "flags": [
+    "GAAP vs. non-GAAP gap: FY2026 non-GAAP operating margin (34.1%) is roughly 14 points above GAAP (20.1%), mostly SBC and acquisition-related amortization — a wide but stable and well-disclosed gap, not…"
+   ],
+   "flag_kinds": [
+    "other"
+   ],
+   "company_risks": [
+    "Leverage step-change: total debt roughly quadrupled in 2026 to fund the $25B ASR and Informatica deal; equity nearly halved. Any slowdown in FCF growth would pressure deleveraging plans and could trig…",
+    "Goodwill concentration: goodwill now exceeds total shareholders' equity by over 1.5x post-buyback; while this is partly a leverage artifact, it raises the stakes of any future impairment test, particu…",
+    "Agentforce/AI monetization execution risk: a large share of the bull case depends on Agentforce and Data 360 ARR (currently ~$3.9B, growing >200% Y/Y off a small base) scaling into a material share of…",
+    "Dilution from SBC: ~8-9% of revenue; buybacks have more than offset this in share-count terms recently, but that depended on debt-funded repurchases that may not recur at the same scale."
    ]
   },
   "GOOGL": {
