@@ -25,7 +25,11 @@ flags nor the score itself had a measurable edge, and "Strong Buy" leaned
 negative in both halves. The report no longer sorts or labels by it; the
 function stays for research (it no longer gates the ML rank, which is never
 scored since 2026-10-06). Skill 4 was the one
-effective flag, so danger_label is what the report shows.
+effective flag, so danger_label is what the report shows -- since 2026-11-11 as a
+weak reference on the muted detail line, not a bold verdict: its evidence is marginal (t -1.94 against a
+permutation threshold of 1.71) and a technical rule with no theory behind it; the ledger-wide check
+(Macd-Qlib-Analyzer scripts/ledger_fdr_check.py) puts its Bayesian p at 0.82 on a 2% prior, i.e. more
+likely false than true. Forward review skill4-forward (2028-11-15) decides whether it earns more.
 
 All text labels are English/ASCII only — no CJK characters.
 """
@@ -171,17 +175,19 @@ def skill_6_trend_filter(df: pd.DataFrame) -> bool:
     return bool(pd.notna(last_close) and last_close > sma20.iloc[-1])
 
 
-EXTREME_DANGER_LABEL = "🚨 Extreme Danger"
-DANGER_LABEL = "⚠️ Danger (unvalidated)"
+# Report labels (2026-11-11): weak references, worded as what they are. compute_composite_score keeps its
+# old labels; it is research only and never reaches the report.
+EXTREME_DANGER_LABEL = "Surge near 60-day high (weak evidence)"
+DANGER_LABEL = "High volume, no breakout (no edge in test)"
 
 
 def danger_label(skill_3: bool, skill_4: bool) -> str | None:
     """The report's only verdict from the six skills, or None.
 
-    Skill 4 wins when both fire: it is the flag that tested effective (t -1.94
-    against a permutation threshold of 1.71). compute_composite_score shows the
-    milder skill-3 label in that case, which understated the validated one.
-    Skill 3 failed the same test; it is kept as a guard, and its label says so.
+    Skill 4 wins when both fire: it is the flag that passed (t -1.94 against a
+    permutation threshold of 1.71), narrowly -- the report shows it as a weak
+    reference. Skill 3 failed the same test; it is kept as a guard, and its
+    label says so.
     """
     if skill_4:
         return EXTREME_DANGER_LABEL

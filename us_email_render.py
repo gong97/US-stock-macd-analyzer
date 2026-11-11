@@ -42,6 +42,14 @@ MACD_EVIDENCE = (
     "found the same."
 )
 
+# Why the skill flags sit on the muted line (2026-11-11).
+SURGE_EVIDENCE = (
+    "Surge near 60-day high (relative volume > 4, up > 5%, close above 80% of the 60-day high) is a weak "
+    "reference: on the S&P 500, 2016-2026, flagged names did worse over 10 days only narrowly (t -1.94, "
+    "63% of quarters), and a rule with no theory behind it needs far more than that to be believed. "
+    "Forward review 2028-11."
+)
+
 # Matches the first percentage in a free-form string. Used only to pick a
 # colour, so a leading-value match is sufficient even for ranges.
 _LEADING_PERCENT_RE = re.compile(r"[+\-−–—]?\s*\d+(?:\.\d+)?\s*%")
@@ -372,12 +380,9 @@ def render_ticker_row_html(row: dict) -> str:
     # not among them: it is reference only (MACD_EVIDENCE) and sits below.
     key_parts = []
 
-    # The one six-skill verdict that tested effective (skill 4), plus skill 3
-    # as an unvalidated guard. The composite score and its buy labels are
-    # gone: no measurable edge on US large caps (scripts/skill_eval.py).
-    if row.get("danger"):
-        key_parts.append(_kv("", row["danger"], _NEG))
-
+    # The composite score and its buy labels are gone: no measurable edge on
+    # US large caps (scripts/skill_eval.py). The skill flags are on the muted
+    # line below since 2026-11-11 (SURGE_EVIDENCE).
     if row.get("market_corr"):
         key_parts.append(
             _kv("Excess ", row["market_corr"], signed_color(row["market_corr"]))
@@ -404,6 +409,8 @@ def render_ticker_row_html(row: dict) -> str:
     # here: the model has no edge on these large caps (removed 2026-10-06).
     rest = []
     # Today's close and the all-time range (adjusted to today's terms, us_price_range.py) lead the line.
+    if row.get("danger"):
+        rest.append(f'Weak ref: {row["danger"]}')
     if row.get("close") is not None:
         rest.append(f'Close {row["close"]:,.2f}')
     if row.get("all_time"):
@@ -467,7 +474,7 @@ def render_email_html(
             f'<div style="color:{_MUTED};font-size:12px;margin-bottom:8px;">'
             f"In watchlist order. Bold fields are the decision drivers; "
             f"the rest, including the reference-only MACD signal, is on each "
-            f"ticker's second line. {html.escape(RANGE_NOTE)}</div>"
+            f"ticker's second line. {html.escape(SURGE_EVIDENCE)} {html.escape(RANGE_NOTE)}</div>"
             f"{rows_html}"
         )
 

@@ -210,12 +210,16 @@ def test_ticker_row_has_no_score_or_buy_label() -> None:
         assert gone not in html
 
 
-def test_ticker_row_shows_the_danger_label() -> None:
+def test_ticker_row_shows_the_surge_flag_as_a_muted_weak_reference() -> None:
+    """Demoted 2026-11-11: marginal evidence (t -1.94), Bayesian p 0.82 on a 2% prior."""
     from signal_detector import EXTREME_DANGER_LABEL
 
     html = render_ticker_row_html(_row(danger=EXTREME_DANGER_LABEL))
-    assert "Extreme Danger" in html
-    assert "Extreme Danger" not in render_ticker_row_html(_row())
+    head, muted_detail = html.split(f"color:{_MUTED};font-size:12px", 1)
+    assert "Weak ref: Surge near 60-day high (weak evidence)" in muted_detail
+    assert "Surge near" not in head
+    assert "Extreme Danger" not in html
+    assert "Surge near" not in render_ticker_row_html(_row())
 
 
 def test_ticker_row_flags_earnings() -> None:
