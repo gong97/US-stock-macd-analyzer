@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-12T20:52:13+00:00",
+ "generated_at": "2026-11-13T20:33:53+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -175,6 +175,24 @@
     "AI monetization lag/overbuild risk: Azure/AI capacity is being built ahead of confirmed demand in some cases; a slower-than-expected ramp in AI-driven revenue would leave the company with high depreci…",
     "Equity-method investment volatility: OpenAI- and Anthropic-related gains/losses have already moved reported net income materially quarter to quarter (a ~$3.1B OpenAI-related loss drag in one quarter,…",
     "Dilution/SBC: SBC is a declining share of revenue (good trend), but buybacks ($16.7–22.3B depending on which cash-flow line is used) are running well below SBC + dividends + capex combined, so net sha…"
+   ]
+  },
+  "NFLX": {
+   "date": "2026-11-13",
+   "name": "Netflix, Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/11/NFLX_20261113.md",
+   "flags": [
+    "Goodwill: No material goodwill line identified on Netflix's balance sheet (it has made few large acquisitions) — not a red flag here, unlike many media roll-ups."
+   ],
+   "flag_kinds": [
+    "other"
+   ],
+   "company_risks": [
+    "Guidance volatility: three guidance resets in under 12 months (Jan, Jul/Aug, Oct 2026) on margin and FCF.",
+    "Margin-expansion execution risk: consensus embeds 31.5% → 37% operating margin over three years; any stall re-rates the stock down toward the bear case.",
+    "Content/ad-tech rollout risk: 2026 ad-revenue guidance already cut from ~$3B to ~$2.7B on \"slower ad product rollout.\"",
+    "Key-person/succession: founder Reed Hastings has been steadily reducing his stake; co-CEO structure (Sarandos/Peters) is still relatively new as sole leadership."
    ]
   },
   "NVDA": {

@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-12 20:52 | 14 ticker(s), latest report each
+Generated 2026-11-13 20:33 | 15 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -18,6 +18,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | AVGO | Broadcom Inc. | 2026-11-06 | $168.49 | $226.97 | $374.60 | $292.44 | −22.4% | Medium |
 | AMZN | Amazon.com, Inc. | 2026-10-20 | $142.76 | $190.41 | $244.82 | $262.66 | -27.5% | Medium |
 | TSM | Taiwan Semiconductor Manufacturing Company Limited | 2026-11-10 | $185 | $270 | $394 | $396.37 | -32% | Medium |
+| NFLX | Netflix, Inc. | 2026-11-13 | 27.12 | 40.17 | 57.65 | 62.31 | -35.5% | Medium |
 | AMD | Advanced Micro Devices, Inc. | 2026-11-09 | $192.53 | $319.56 | $491.28 | $508.58 | −37.2% | Medium |
 | AAPL | Apple Inc. | 2026-10-17 | $158.0 | $202.5 | $244.5 | $343.46 | −41.0% | Medium |
 
