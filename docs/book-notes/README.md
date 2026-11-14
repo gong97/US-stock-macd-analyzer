@@ -12,4 +12,5 @@
 | [Graham《证券分析》](graham-security-analysis.md) | **与已确认的估值因子方向一致**：边在贵的一端，集中持仓失败 | E5/P（多年平均收益）对 EP 的配对 IC 检验 |
 | [吴迪《完胜股市》](wudi-wansheng-gushi.md) | A 股炒作套路；核心规则已被否定，依赖付费软件、不可复现 | 「抗跌率先起动」，等「低位跑赢」前瞻结果 |
 | [Soros《金融炼金术》](soros-alchemy-of-finance.md) | 框架性，大多不可直接检验；A 股无中期动量 | ~~净股本扩张因子~~：A 股已测，扣规模/估值/过去涨跌后不成立（A:`share-issuance`） |
+| [Lowell《Get Rich with Options》](lowell-get-rich-with-options.md) | 实战书、没有回测；「卖方胜率高」不是期望为正，卖方的边只来自波动率风险溢价——指数上存在（US:`spx-vrp`），但平值卖 put 留不住、备兑更差（US:`spx-putwrite`）。可用的是执行技术：隐含波动比自身历史、利用偏斜做价差、卖短期买远期 | 个股卖 put / 价差要买期权数据，暂不做；指数远虚值偏斜先查免费数据 |
 | [石川等《因子投资：方法与实践》](shi-factor-investing.md) | A 股的价值和盈利轮流有效，解释了项目里 EP 最弱、BP 最强；估值综合分三项平均是对的；**按市值分档，大盘股里估值的边只来自 2023 年后**（更正了 value-factor 原描述） | **异常换手率：A 股扣掉反转后成立（t 4.44，大盘档也成立，A:`turnover-factor`）**；ML 之外当「不买」提示也有增量，当「卖出」不划算（A:`turnover-increment`）；~~ROE~~：A 股已测，全部股票过、大盘档不过，已被估值综合分的 EP 覆盖（A:`roe-factor`） |
