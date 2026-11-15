@@ -105,7 +105,7 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
             end_idx =pattern_end ,
             breakout_idx =breakout_idx ,
             confidence =confidence ,
-            notes =f"resistance {resistance :.2f}，{len (seg_troughs )} rising lows",
+            notes =f"resistance {resistance :.2f}, {len (seg_troughs )} rising lows",
             ))
             break 
         if results :

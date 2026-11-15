@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from us_forward_archive import load_symbols, merge, to_long
+from us_forward_archive import load_symbols, merge, to_long, write_archive
 
 
 def _rows(symbol: str, dates: list[str], close: list[float], volume: list[float] | None = None) -> pd.DataFrame:
@@ -89,3 +89,35 @@ def test_frozen_lists_load() -> None:
     symbols = load_symbols()
     assert 3000 <= len(symbols) <= 3503
     assert "AAPL" in symbols
+
+
+def test_an_implausible_ratio_is_logged_as_suspect() -> None:
+    """A 100x jump is rescaled like any other (one basis per window) but flagged for a look."""
+    old = _rows("BAD", ["2026-10-06", "2026-10-07"], [10.0, 10.0])
+    new = _rows("BAD", ["2026-10-07", "2026-10-08"], [1000.0, 1000.0])
+    merged, stats = merge(old, new)
+    assert stats["suspect"] == ["BAD"]
+    assert stats["rescaled"] == ["BAD"]
+    assert merged[merged["date"] == "2026-10-06"].iloc[0]["close"] == pytest.approx(1000.0)
+
+
+def test_a_plain_split_is_not_suspect() -> None:
+    old = _rows("SPL", ["2026-10-06", "2026-10-07"], [100.0, 104.0])
+    new = _rows("SPL", ["2026-10-07", "2026-10-08"], [52.0, 53.0])
+    _, stats = merge(old, new)
+    assert stats["suspect"] == []
+
+
+def test_write_archive_keeps_the_previous_table(tmp_path) -> None:
+    """One bad download must be undoable: the table being replaced survives as .prev."""
+    path = tmp_path / "prices.parquet"
+    first = _rows("AAA", ["2026-10-06"], [10.0])
+    second = _rows("AAA", ["2026-10-06", "2026-10-07"], [10.0, 11.0])
+
+    write_archive(first, path)
+    assert not (tmp_path / "prices.prev.parquet").exists()
+
+    write_archive(second, path)
+    assert len(pd.read_parquet(path)) == 2
+    assert len(pd.read_parquet(tmp_path / "prices.prev.parquet")) == 1
+    assert not (tmp_path / "prices.parquet.tmp").exists()

@@ -117,8 +117,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
                         breakout_idx =None ,
                         confidence =confidence ,
                         notes =(
-                        f"first leg decline {leg1_pct :.1%}，"
-                        f"consolidation bounce {correction_rise /leg1_drop :.1%}，"
+                        f"first leg decline {leg1_pct :.1%}, "
+                        f"consolidation bounce {correction_rise /leg1_drop :.1%}, "
                         f"second leg in progress"
                         ),
                         ))
@@ -138,8 +138,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
                         breakout_idx =d_idx ,
                         confidence =confidence ,
                         notes =(
-                        f"first leg decline {leg1_pct :.1%}，"
-                        f"consolidation bounce {correction_rise /leg1_drop :.1%}，"
+                        f"first leg decline {leg1_pct :.1%}, "
+                        f"consolidation bounce {correction_rise /leg1_drop :.1%}, "
                         f"second leg ratio {ratio :.1%}"
                         ),
                         ))

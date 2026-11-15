@@ -30,8 +30,9 @@ from datetime import date, datetime, timedelta
 # being older than a week.
 SIGNAL_FRESHNESS_DAYS = int(os.environ.get("SIGNAL_FRESHNESS_DAYS", "30"))
 
-# Trigger types that mean "no actual signal fired".
-_NON_TRIGGER_TYPES = ("prereq_failed", "pending")
+# Trigger types that mean "no actual signal fired". Shared with the report
+# builder so its "triggered" counts and this funnel never disagree.
+NON_TRIGGER_TYPES = ("prereq_failed", "pending")
 
 # Parenthetical detail inside a blocker reason, e.g. "poor position (near low)".
 _PAREN_DETAIL_RE = re.compile(r"[（(].*?[)）]")
@@ -56,7 +57,7 @@ def signal_is_recent(signal: dict | None, cutoff: datetime) -> bool:
         return False
 
     trigger_type = signal.get("trigger_type") or signal.get("type")
-    if trigger_type in _NON_TRIGGER_TYPES:
+    if trigger_type in NON_TRIGGER_TYPES:
         return True
 
     trigger_date = signal.get("trigger_date")
@@ -156,10 +157,10 @@ def build_signal_funnel(results: list[dict], filtered: list[dict]) -> dict:
     survived = 0
     for item in filtered:
         buy = item.get("buy_signal")
-        if buy and (buy.get("trigger_type") or buy.get("type")) not in _NON_TRIGGER_TYPES:
+        if buy and (buy.get("trigger_type") or buy.get("type")) not in NON_TRIGGER_TYPES:
             survived += 1
         for sell in item.get("sell_signals") or []:
-            if (sell.get("trigger_type") or sell.get("type")) not in _NON_TRIGGER_TYPES:
+            if (sell.get("trigger_type") or sell.get("type")) not in NON_TRIGGER_TYPES:
                 survived += 1
 
     stats["stale_dropped"] = max(

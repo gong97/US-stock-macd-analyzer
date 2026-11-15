@@ -211,7 +211,36 @@ def parse_ticker_file(content: str) -> list[tuple[str, str]]:
     return results
 
 
-# ── Stub implementations (to be filled in subsequent tasks) ───────────────────
+# ── Data fetching ─────────────────────────────────────────────────────────────
+
+# Directory yfinance was last pointed at for its timezone / cookie / ISIN
+# caches. yfinance reads no environment variable for this (checked against
+# 1.4.1; the old YFINANCE_CACHE_DIR setting here did nothing): the only entry
+# point is set_tz_cache_location(), and calling it again with the same
+# directory would just close and reopen the cache database.
+_YF_CACHE_DIR: str | None = None
+
+
+def _ensure_yf_cache(cache_dir: str | None) -> None:
+    """Point yfinance's on-disk caches at *cache_dir* (default: a temp subdir), once."""
+    global _YF_CACHE_DIR
+    import tempfile
+    import yfinance as yf
+
+    if cache_dir is None:
+        cache_dir = os.path.join(tempfile.gettempdir(), "yfinance")
+    if cache_dir == _YF_CACHE_DIR:
+        return
+    try:
+        os.makedirs(cache_dir, exist_ok=True)
+        yf.set_tz_cache_location(cache_dir)
+    except Exception as exc:
+        # The cache only saves a network round trip per symbol; a download
+        # must not fail because the cache directory could not be set.
+        logger.debug("fetch_data: could not set the yfinance cache dir: %s", exc)
+        return
+    _YF_CACHE_DIR = cache_dir
+
 
 def fetch_data(
     ticker: str,
@@ -225,27 +254,24 @@ def fetch_data(
     DatetimeIndex named 'date'.
 
     Exchange-suffix tickers (e.g., BRK-B) are passed to yfinance unchanged.
-    The yfinance cache directory is set to a temporary directory (or the
-    provided ``cache_dir``) to avoid repeated timezone network calls.
+    yfinance's on-disk cache (timezones, cookies) is pointed at ``cache_dir``,
+    or a ``yfinance`` subdirectory of the system temp directory, so repeated
+    downloads do not repeat the timezone lookup.
 
     Args:
         ticker:    US ticker symbol (e.g., AAPL, SPY, BRK-B).
         period:    Number of trading days of history to fetch (default: 300).
         cache_dir: Optional path to use as the yfinance cache directory.
-                   Defaults to a system temp directory.
+                   Defaults to ``<system temp>/yfinance``.
 
     Returns:
         Normalized DataFrame with columns open/high/low/close/volume and a
         DatetimeIndex named 'date', or None if yfinance returns no data or
         raises an exception.
     """
-    import tempfile
     import yfinance as yf
 
-    # Set yfinance cache dir to avoid repeated timezone network calls
-    if cache_dir is None:
-        cache_dir = tempfile.gettempdir()
-    os.environ.setdefault("YFINANCE_CACHE_DIR", cache_dir)
+    _ensure_yf_cache(cache_dir)
 
     try:
         df = yf.download(
@@ -1030,13 +1056,17 @@ def generate_chart(
         os.makedirs(os.path.join(tempfile.gettempdir(), "matplotlib"), exist_ok=True)
 
     import matplotlib
-    matplotlib.use("Agg")
     import matplotlib.dates as mdates
-    import matplotlib.pyplot as plt
+    from matplotlib.figure import Figure
     from matplotlib.lines import Line2D
     from matplotlib.patches import Rectangle
 
-    plt.rcParams["font.family"] = ["DejaVu Sans"]
+    # No pyplot here. pyplot keeps one process-wide "current figure", and
+    # ThreadingHTTPServer runs this from several request threads at once:
+    # plt.savefig() then saves whichever thread's figure happens to be
+    # current. A Figure built directly belongs to this call alone, and the
+    # Agg canvas it saves through needs no backend switch.
+    matplotlib.rcParams["font.family"] = ["DejaVu Sans"]
 
     if not os.path.dirname(output_path):
         output_dir = os.getcwd()
@@ -1048,11 +1078,11 @@ def generate_chart(
     date_nums = mdates.date2num(dates.to_pydatetime())
     width = 0.6
 
-    fig, (ax_price, ax_macd) = plt.subplots(
+    fig = Figure(figsize=(12, 7))
+    ax_price, ax_macd = fig.subplots(
         2,
         1,
         sharex=True,
-        figsize=(12, 7),
         gridspec_kw={"height_ratios": [3, 1]},
     )
 
@@ -1175,8 +1205,7 @@ def generate_chart(
     ax_macd.xaxis.set_major_formatter(mdates.AutoDateFormatter(mdates.AutoDateLocator()))
     fig.autofmt_xdate(rotation=25)
 
-    plt.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.close(fig)
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
 
 
 def analyze_ticker(

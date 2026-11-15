@@ -129,7 +129,7 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =breakout_idx ,
         confidence =confidence ,
         notes =(
-        f"three-top mean {avg_h :.2f}, neckline {neckline :.2f}，"
+        f"three-top mean {avg_h :.2f}, neckline {neckline :.2f}, "
         f"pullback {retrace_pct :.1%}, prior advance {pre_pct :.1%}"
         ),
         ))

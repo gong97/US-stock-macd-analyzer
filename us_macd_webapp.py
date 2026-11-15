@@ -43,10 +43,9 @@ from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import matplotlib.image as mpimg
 from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.figure import Figure
 
 try:
     from zoneinfo import ZoneInfo
@@ -76,6 +75,7 @@ from us_macd_weekly import (
 from us_market_trend import analyze_market_trend, format_market_trend_lines
 from pattern_recognition import detect_all_patterns
 from us_signal_funnel import (
+    NON_TRIGGER_TYPES,
     build_signal_funnel,
     filter_fresh_signals,
     format_signal_funnel_lines,
@@ -176,6 +176,21 @@ def get_market_status(now: datetime | None = None) -> str:
     if datetime_time(16, 0) <= current_time < datetime_time(20, 0):
         return "after_hours"
     return "market_closed"
+
+
+def _inside(base_dir: str, candidate: str) -> bool:
+    """True when *candidate* is *base_dir* itself or lies below it.
+
+    A plain ``startswith`` on the absolute path also accepts a sibling whose
+    name merely begins with the base directory's (``web_runs_x`` next to
+    ``web_runs``), which ``/runs/../web_runs_x/...`` reaches.
+    """
+    base_dir = os.path.abspath(base_dir)
+    candidate = os.path.abspath(candidate)
+    try:
+        return os.path.commonpath([base_dir, candidate]) == base_dir
+    except ValueError:  # different drives on Windows
+        return False
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -302,7 +317,7 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _serve_run_file(self, path: str) -> None:
         relative_path = path[len("/runs/"):].lstrip("/")
         file_path = os.path.normpath(os.path.join(RUNS_DIR, relative_path))
-        if not file_path.startswith(os.path.abspath(RUNS_DIR)) or not os.path.isfile(file_path):
+        if not _inside(RUNS_DIR, file_path) or not os.path.isfile(file_path):
             self._send_json({"error": "Not found"}, status=404)
             return
         self._send_static_file(file_path)
@@ -311,7 +326,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         if not path or path == "/":
             path = "/index.html"
         static_path = os.path.normpath(os.path.join(WEBAPP_DIR, path.lstrip("/")))
-        if not static_path.startswith(os.path.abspath(WEBAPP_DIR)) or not os.path.isfile(static_path):
+        if not _inside(WEBAPP_DIR, static_path) or not os.path.isfile(static_path):
             self._send_json({"error": "Not found"}, status=404)
             return
         self._send_static_file(static_path)
@@ -331,10 +346,17 @@ class RequestHandler(BaseHTTPRequestHandler):
             content_length = 0
         body = self.rfile.read(content_length) if content_length > 0 else b""
         try:
-            return json.loads(body.decode("utf-8")) if body else {}
+            payload = json.loads(body.decode("utf-8")) if body else {}
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._send_json({"error": "Invalid JSON body"}, status=400)
             return None
+        # A list, string or null is valid JSON too; the handlers index the
+        # body as a dict, and without this an AttributeError dropped the
+        # connection with no response at all.
+        if not isinstance(payload, dict):
+            self._send_json({"error": "JSON body must be an object"}, status=400)
+            return None
+        return payload
 
     def _send_json(self, payload: object, status: int = 200) -> None:
         content = json.dumps(payload).encode("utf-8")
@@ -349,13 +371,24 @@ def _split_recipients(recipients: str) -> list[str]:
     return [recipient.strip() for recipient in recipients.split(",") if recipient.strip()]
 
 
-def _is_valid_signal_object(signal_obj: dict | None) -> bool:
+def _has_prerequisites(signal_obj: dict | None) -> bool:
+    """The setup is live: prerequisites met, whether or not a trigger has fired yet."""
     if not signal_obj:
         return False
     if signal_obj.get("trigger_type") == "prereq_failed":
         return False
-    prereq = signal_obj.get("prerequisites_met")
-    return prereq is not False
+    return signal_obj.get("prerequisites_met") is not False
+
+
+def _is_triggered(signal_obj: dict | None) -> bool:
+    """A trigger actually fired.
+
+    ``pending`` is a live setup, not a signal. Counting it (as this did until
+    2026-11-15) put "1 MACD signal(s)" in the subject and the header counts,
+    and attached the chart, while the funnel in the same email said
+    "pending 1 | triggered 0".
+    """
+    return _has_prerequisites(signal_obj) and signal_obj.get("trigger_type") not in NON_TRIGGER_TYPES
 
 
 def _build_pdf_report(chart_paths: list[str], output_pdf_path: str) -> str:
@@ -366,14 +399,14 @@ def _build_pdf_report(chart_paths: list[str], output_pdf_path: str) -> str:
         for chart_path in chart_paths:
             if not chart_path or not os.path.isfile(chart_path):
                 continue
-            image = plt.imread(chart_path)
-            fig = plt.figure(figsize=(11.0, 8.5))
+            image = mpimg.imread(chart_path)
+            # A Figure built directly, not plt.figure(): see generate_chart.
+            fig = Figure(figsize=(11.0, 8.5))
             ax = fig.add_subplot(111)
             ax.axis("off")
             ax.imshow(image)
             fig.tight_layout(pad=0)
             pdf.savefig(fig, bbox_inches="tight")
-            plt.close(fig)
 
     return output_pdf_path
 
@@ -461,33 +494,14 @@ def _summarize_result_for_email(result: dict) -> tuple[str, str]:
     buy_signal = result.get("buy_signal")
     sell_signals = result.get("sell_signals", []) or []
 
-    def is_valid_buy(signal_obj: dict | None) -> bool:
-        if not signal_obj:
-            return False
-        if signal_obj.get("trigger_type") == "prereq_failed":
-            return False
-        prereq = signal_obj.get("prerequisites_met")
-        return prereq is not False
-
-    if is_valid_buy(buy_signal):
+    if _has_prerequisites(buy_signal):
         trigger_type = buy_signal.get("trigger_type", "buy")
         return (
             "buy" if trigger_type != "pending" else "pending",
             "Awaiting trigger" if trigger_type == "pending" else trigger_type,
         )
 
-    def is_valid_sell(signal_obj: dict) -> bool:
-        if not signal_obj:
-            return False
-        if signal_obj.get("trigger_type") == "prereq_failed":
-            return False
-        prereq = signal_obj.get("prerequisites_met")
-        return prereq is not False
-
-    valid_sell_signals = [
-        s for s in sell_signals
-        if is_valid_sell(s)
-    ]
+    valid_sell_signals = [s for s in sell_signals if _has_prerequisites(s)]
     if valid_sell_signals:
         return (
             "sell",
@@ -516,13 +530,13 @@ def build_report_summary(results: list[dict]) -> dict:
             if result.get("has_bullish_divergence") or result.get("has_bearish_divergence")
         ),
         "buy_triggered": sum(
-            1 for result in results if _is_valid_signal_object(result.get("buy_signal"))
+            1 for result in results if _is_triggered(result.get("buy_signal"))
         ),
         "sell_triggered": sum(
             1
             for result in results
             for s in (result.get("sell_signals", []) or [])
-            if _is_valid_signal_object(s)
+            if _is_triggered(s)
         ),
     }
 
@@ -1078,11 +1092,11 @@ def _run_report_now() -> None:
         candidate = result.get("chart_url")
         if not candidate or not os.path.isfile(candidate):
             continue
-        if _is_valid_signal_object(result.get("buy_signal")):
+        if _is_triggered(result.get("buy_signal")):
             chart_paths.append(candidate)
             continue
         for signal_obj in (result.get("sell_signals", []) or []):
-            if _is_valid_signal_object(signal_obj):
+            if _is_triggered(signal_obj):
                 chart_paths.append(candidate)
                 break
 

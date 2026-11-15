@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from threading import Thread
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -91,3 +93,35 @@ def test_root_serves_index_html() -> None:
     finally:
         server.shutdown()
         thread.join()
+
+
+def test_analyze_rejects_a_json_body_that_is_not_an_object() -> None:
+    """Valid JSON that is a list used to raise inside the handler and drop the connection."""
+    server, thread = _start_server()
+    port = server.server_address[1]
+    try:
+        request = Request(
+            f"http://127.0.0.1:{port}/api/analyze",
+            data=b"[1, 2]",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as excinfo:
+            urlopen(request)
+        assert excinfo.value.code == 400
+        assert "object" in json.load(excinfo.value)["error"]
+    finally:
+        server.shutdown()
+        thread.join()
+
+
+def test_paths_outside_a_served_directory_are_rejected(tmp_path) -> None:
+    """A sibling whose name starts with the base directory's is still outside it."""
+    from us_macd_webapp import _inside
+
+    base = tmp_path / "web_runs"
+    base.mkdir()
+    assert _inside(str(base), str(base / "20261115" / "AAPL.png"))
+    assert _inside(str(base), str(base))
+    assert not _inside(str(base), str(tmp_path / "web_runs_evil" / "x.png"))
+    assert not _inside(str(base), str(base / ".." / "webapp" / "index.html"))

@@ -107,8 +107,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =i ,# 吞没K线当日即为信号触发点
         confidence =confidence ,
         notes =(
-        f"prior advance {pre_pct :.1%}, distance from high {dist_from_high :.1%}，"
-        f"engulf ratio {body2_size /max (body1_size ,1e-9 ):.1f}x，"
+        f"prior advance {pre_pct :.1%}, distance from high {dist_from_high :.1%}, "
+        f"engulf ratio {body2_size /max (body1_size ,1e-9 ):.1f}x, "
         f"{'volume up [y]'if vol_confirm else 'volume not up'}"
         ),
         ))

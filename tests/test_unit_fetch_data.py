@@ -8,6 +8,7 @@ Tests:
 Validates: Requirements 1.4
 """
 
+import os
 import sys
 from types import ModuleType
 from unittest.mock import MagicMock, patch
@@ -97,3 +98,17 @@ class TestFetchDataDropsRowsWithoutClose:
         raw = pd.DataFrame({"Close": [float("nan")]}, index=pd.to_datetime(["2026-10-19"]))
         with patch.dict(sys.modules, {"yfinance": _make_yfinance_mock(download_return=raw)}):
             assert fetch_data("AAPL", period=300) is None
+
+
+class TestYfinanceCacheLocation:
+    """fetch_data points yfinance's cache at a directory through the one API yfinance has."""
+
+    def test_cache_dir_is_passed_to_set_tz_cache_location(self, tmp_path) -> None:
+        yf_mock = _make_yfinance_mock(download_return=pd.DataFrame())
+        cache_dir = str(tmp_path / "yf-cache")
+
+        with patch.dict(sys.modules, {"yfinance": yf_mock}):
+            fetch_data("AAPL", period=300, cache_dir=cache_dir)
+
+        yf_mock.set_tz_cache_location.assert_called_once_with(cache_dir)
+        assert os.path.isdir(cache_dir)

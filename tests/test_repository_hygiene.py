@@ -51,6 +51,13 @@ def test_no_akshare_imports_in_source_files() -> None:
 
 CHINESE_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3000-\u303f]")
 
+# Full-width punctuation (U+FF0C and the rest of its block). These are not
+# Chinese characters, so CHINESE_RE passed them, and the ported detectors'
+# notes carried 29 of them into the report before this was checked. Only the
+# runtime-string test uses it: the repo-wide check cannot, because the
+# valuation parsers legitimately match full-width brackets and percent signs.
+FULLWIDTH_RE = re.compile(r"[\uff00-\uffef]")
+
 # The pattern detectors were ported wholesale from the A-share project with
 # their original Chinese commentary intact. That prose documents why each
 # threshold is what it is, and rewriting 477 lines of it by hand would risk
@@ -109,7 +116,7 @@ def test_pattern_detector_runtime_strings_are_english() -> None:
                 isinstance(node, ast.Constant)
                 and isinstance(node.value, str)
                 and id(node) not in docstrings
-                and CHINESE_RE.search(node.value)
+                and (CHINESE_RE.search(node.value) or FULLWIDTH_RE.search(node.value))
             ):
                 offenders.append(
                     f"{path.relative_to(ROOT)}:{node.lineno}: {node.value!r}"

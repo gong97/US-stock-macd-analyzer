@@ -120,8 +120,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =breakout_idx ,
         confidence =confidence ,
         notes =(
-        f"arc {bar_count } bars, R2={r2 :.2f}，"
-        f"depth {depth_pct :.1%}，"
+        f"arc {bar_count } bars, R2={r2 :.2f}, "
+        f"depth {depth_pct :.1%}, "
         f"{'volume bowl [y]'if vol_bowl else 'volume not bowl-shaped'}"
         ),
         ))

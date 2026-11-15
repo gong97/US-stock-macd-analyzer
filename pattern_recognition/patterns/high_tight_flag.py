@@ -90,7 +90,7 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
             end_idx =flag_end ,
             breakout_idx =breakout_idx ,
             confidence =confidence ,
-            notes =f"surge {surge_pct :.1%}, flag range {flag_range :.1%}，{flag_len } bars",
+            notes =f"surge {surge_pct :.1%}, flag range {flag_range :.1%}, {flag_len } bars",
             ))
             break # 每个旗杆只取最短有效旗面
 

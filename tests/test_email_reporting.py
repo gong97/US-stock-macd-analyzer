@@ -390,3 +390,51 @@ def test_divergence_list_shows_the_dates_of_the_two_extremes() -> None:
     ])
     assert items[0]["divergences"] == ["bearish divergence (2026-08-20 ~ 2026-09-25)"]
     assert items[1]["divergences"] == ["bullish divergence"]
+
+
+def test_pending_buy_signal_is_not_counted_as_triggered() -> None:
+    """A pending setup is shown as pending on its row, never as a fired signal in the counts."""
+    from us_macd_webapp import build_report_summary, build_ticker_rows
+
+    pending = {
+        "ticker": "AAPL",
+        "has_bullish_divergence": True,
+        "buy_signal": {"trigger_type": "pending", "prerequisites_met": True, "trigger_date": None},
+        "sell_signals": [],
+    }
+    fired = {
+        "ticker": "MSFT",
+        "has_bullish_divergence": True,
+        "buy_signal": {"trigger_type": "ma_cross", "prerequisites_met": True, "trigger_date": "2026-11-10"},
+        "sell_signals": [],
+    }
+
+    summary = build_report_summary([pending, fired])
+    assert summary["buy_triggered"] == 1
+    assert summary["sell_triggered"] == 0
+
+    rows = {row["ticker"]: row for row in build_ticker_rows([pending, fired])}
+    assert rows["AAPL"]["signal"] == "pending"
+    assert rows["AAPL"]["summary"] == "Awaiting trigger"
+    assert rows["MSFT"]["signal"] == "buy"
+
+
+def test_subject_ignores_pending_setups() -> None:
+    """The subject said "1 MACD signal(s)" for a setup that had not fired; the funnel said otherwise."""
+    smtp_config = SmtpConfig(
+        host="smtp.example.com", port=587, user="sender@example.com", password="secret",
+        recipients=["recipient@example.com"],
+    )
+    results = [{
+        "ticker": "AAPL",
+        "buy_signal": {"trigger_type": "pending", "prerequisites_met": True},
+        "sell_signals": [],
+    }]
+    mock_server = MagicMock()
+    mock_smtp = MagicMock()
+    mock_smtp.__enter__.return_value = mock_server
+
+    with patch("us_macd_webapp.smtplib.SMTP", return_value=mock_smtp):
+        send_email_report(results, "run-123", smtp_config)
+
+    assert "no MACD signals" in mock_server.send_message.call_args.args[0]["Subject"]

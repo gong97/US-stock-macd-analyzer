@@ -145,7 +145,7 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =breakout_idx ,
         confidence =confidence ,
         notes =(
-        f"prior advance {pre_pct :.1%}, convergence {width_end /width_start :.1%}，"
+        f"prior advance {pre_pct :.1%}, convergence {width_end /width_start :.1%}, "
         f"{'volume contracting [y]'if vol_shrink else 'volume not contracting [!]'}"
         ),
         ))

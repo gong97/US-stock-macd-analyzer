@@ -58,3 +58,33 @@ def test_generate_chart_creates_png(sample_ohlcv_df: pd.DataFrame) -> None:
 
         assert os.path.exists(output_path)
         assert os.path.getsize(output_path) > 0
+
+
+def test_generate_chart_runs_from_several_threads_at_once(sample_ohlcv_df: pd.DataFrame, tmp_path) -> None:
+    """ThreadingHTTPServer charts concurrently; with pyplot's global current figure that saved the wrong one."""
+    import threading
+
+    import matplotlib.image as mpimg
+
+    df = sample_ohlcv_df.copy()
+    compute_indicators(df)
+    errors: list[BaseException] = []
+
+    def work(ticker: str) -> None:
+        try:
+            frame = df.copy()
+            frame.attrs["ticker"] = ticker
+            generate_chart(frame, ticker, None, None, None, [], str(tmp_path / f"{ticker}.png"))
+        except BaseException as exc:  # noqa: BLE001 - collected for the assertion below
+            errors.append(exc)
+
+    tickers = [f"T{i}" for i in range(6)]
+    threads = [threading.Thread(target=work, args=(t,)) for t in tickers]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors, errors
+    shapes = {mpimg.imread(tmp_path / f"{t}.png").shape for t in tickers}
+    assert len(shapes) == 1, "every chart should be the same full-size image"

@@ -42,6 +42,7 @@ import argparse
 import json
 import logging
 import os
+import shutil
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -65,6 +66,12 @@ LOOKBACK_DAYS = 130
 MIN_COVERAGE = 0.5
 # Price ratios this close to 1 are the same basis (float noise in Yahoo data).
 SAME_BASIS = 1e-6
+# A median price ratio outside this band is more likely a bad download than a
+# corporate action (a 1:50 reverse split is about the largest seen). The rows
+# are still rescaled, so a window's return stays on one basis, but the name
+# is logged under "suspect" so the run can be checked against the previous
+# table (prices.prev.parquet, kept by write_archive) before it is overwritten.
+SUSPECT_RATIO = (0.02, 50.0)
 
 
 def load_symbols(lists: tuple[Path, ...] = LISTS) -> list[str]:
@@ -97,7 +104,7 @@ def to_long(frames: dict) -> pd.DataFrame:
 
 def merge(archive: pd.DataFrame, fresh: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Fold *fresh* into *archive*, rescaling older rows onto fresh's basis."""
-    stats = {"new_symbols": 0, "rescaled": [], "basis_breaks": []}
+    stats = {"new_symbols": 0, "rescaled": [], "basis_breaks": [], "suspect": []}
     if archive.empty:
         stats["new_symbols"] = fresh["symbol"].nunique()
         return fresh.sort_values(["symbol", "date"]).reset_index(drop=True), stats
@@ -121,6 +128,8 @@ def merge(archive: pd.DataFrame, fresh: pd.DataFrame) -> tuple[pd.DataFrame, dic
                 stats["basis_breaks"].append(symbol)
         else:
             price_ratio = float((both["close_new"] / both["close_old"]).median())
+            if not SUSPECT_RATIO[0] <= price_ratio <= SUSPECT_RATIO[1]:
+                stats["suspect"].append(symbol)
             if abs(price_ratio - 1.0) > SAME_BASIS:
                 keep[["open", "high", "low", "close"]] *= price_ratio
                 stats["rescaled"].append(symbol)
@@ -134,6 +143,20 @@ def merge(archive: pd.DataFrame, fresh: pd.DataFrame) -> tuple[pd.DataFrame, dic
 
     merged = pd.concat(out, ignore_index=True).sort_values(["symbol", "date"]).reset_index(drop=True)
     return merged, stats
+
+
+def write_archive(merged: pd.DataFrame, path: Path) -> None:
+    """Replace *path* atomically, keeping the table it replaces as ``<stem>.prev.parquet``.
+
+    The archive holds history Yahoo no longer serves, and every run rescales
+    the old rows by what it just downloaded, so one bad response would
+    rewrite a name's past for good. The previous table is the only undo.
+    """
+    tmp = path.with_suffix(".parquet.tmp")
+    merged.to_parquet(tmp, index=False)
+    if path.exists():
+        shutil.copy2(path, path.with_suffix(".prev.parquet"))
+    os.replace(tmp, path)
 
 
 def run(archive_dir: Path = ARCHIVE_DIR, lookback_days: int = LOOKBACK_DAYS, pause: float = 2.0) -> int:
@@ -157,10 +180,7 @@ def run(archive_dir: Path = ARCHIVE_DIR, lookback_days: int = LOOKBACK_DAYS, pau
     path = archive_dir / "prices.parquet"
     archive = pd.read_parquet(path) if path.exists() else fresh.iloc[0:0]
     merged, stats = merge(archive, fresh)
-
-    tmp = path.with_suffix(".parquet.tmp")
-    merged.to_parquet(tmp, index=False)
-    os.replace(tmp, path)
+    write_archive(merged, path)
 
     missing = sorted(set(symbols) - set(fresh["symbol"]))
     record = {
@@ -172,6 +192,7 @@ def run(archive_dir: Path = ARCHIVE_DIR, lookback_days: int = LOOKBACK_DAYS, pau
         "new_symbols": stats["new_symbols"],
         "rescaled": len(stats["rescaled"]),
         "basis_breaks": stats["basis_breaks"],
+        "suspect": stats["suspect"],
         "rows": len(merged),
         "last_date": str(merged["date"].max().date()),
     }

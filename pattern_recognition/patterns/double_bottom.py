@@ -125,8 +125,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =breakout_idx ,
         confidence =confidence ,
         notes =(
-        f"first bottom {t1_l :.2f}, second bottom {t2_l :.2f}，"
-        f"neckline {neckline :.2f}, bounce {retrace_pct :.1%}，"
+        f"first bottom {t1_l :.2f}, second bottom {t2_l :.2f}, "
+        f"neckline {neckline :.2f}, bounce {retrace_pct :.1%}, "
         f"{'volume contracting [y]'if vol_shrink else 'volume not contracting'}"
         ),
         ))

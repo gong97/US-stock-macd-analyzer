@@ -107,8 +107,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =i ,
         confidence =confidence ,
         notes =(
-        f"prior decline {pre_pct :.1%}, distance from low {dist_from_low :.1%}，"
-        f"engulf ratio {body2_size /max (body1_size ,1e-9 ):.1f}x，"
+        f"prior decline {pre_pct :.1%}, distance from low {dist_from_low :.1%}, "
+        f"engulf ratio {body2_size /max (body1_size ,1e-9 ):.1f}x, "
         f"{'volume up [y]'if vol_confirm else 'volume not up'}"
         ),
         ))

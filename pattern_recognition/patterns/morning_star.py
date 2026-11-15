@@ -106,8 +106,8 @@ def detect (df :pd .DataFrame ,lookback :int =120 )->list [PatternResult ]:
         breakout_idx =i ,
         confidence =confidence ,
         notes =(
-        f"prior decline {pre_pct :.1%}, penetration {penetration :.0%}，"
-        f"{'gap [y]'if has_gap else 'no gap [!]'}，"
+        f"prior decline {pre_pct :.1%}, penetration {penetration :.0%}, "
+        f"{'gap [y]'if has_gap else 'no gap [!]'}, "
         f"{'volume up [y]'if vol_confirm else 'volume not up'}"
         ),
         ))
