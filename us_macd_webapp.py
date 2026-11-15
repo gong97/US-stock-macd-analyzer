@@ -38,14 +38,11 @@ import threading
 import logging
 import urllib.parse
 import tempfile
+import uuid
 from datetime import datetime, date, time as datetime_time, timedelta
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
-
-import matplotlib.image as mpimg
-from matplotlib.backends.backend_pdf import PdfPages
-from matplotlib.figure import Figure
 
 try:
     from zoneinfo import ZoneInfo
@@ -53,6 +50,12 @@ except ImportError:  # pragma: no cover
     from backports.zoneinfo import ZoneInfo
 
 from us_macd_analyzer import SmtpConfig, fetch_data, parse_ticker_file, run_analysis
+
+# After us_macd_analyzer, which sets MPLCONFIGDIR: matplotlib reads it once, on first import.
+import matplotlib.image as mpimg
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.figure import Figure
+
 from us_email_render import MACD_EVIDENCE, render_email_html
 from us_insider import format_insider_lines, recent_insider_buys
 from us_ml_avoid import attach_market_data, format_avoid_lines, load_avoid
@@ -86,6 +89,27 @@ logger = logging.getLogger(__name__)
 WEBAPP_DIR = os.path.join(os.path.dirname(__file__), "webapp")
 RUNS_DIR = os.path.join(os.path.dirname(__file__), "web_runs")
 TICKERS_PATH = os.path.join(os.path.dirname(__file__), "tickers.txt")
+
+# Upper bound on /api/analyze's period, in trading days (about 20 years).
+MAX_PERIOD = 5000
+
+
+def _new_run_id() -> str:
+    """Timestamp plus a random suffix: two runs in the same second must not share a directory."""
+    return f"{datetime.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:6]}"
+
+
+def _analysis_param_error(period: int, lookback: int, fast: int, slow: int, signal_period: int) -> str | None:
+    """Why these MACD parameters cannot produce a result, or None when they can."""
+    if fast < 1 or signal_period < 1:
+        return "fast and signal must be at least 1"
+    if slow <= fast:
+        return "slow must be greater than fast"
+    if period < slow + signal_period or period > MAX_PERIOD:
+        return f"period must be between slow + signal ({slow + signal_period}) and {MAX_PERIOD}"
+    if not 1 <= lookback <= period:
+        return "lookback must be between 1 and period"
+    return None
 
 
 def _nth_weekday(year: int, month: int, weekday: int, n: int) -> date:
@@ -264,7 +288,12 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "Invalid numeric parameters"}, status=400)
             return
 
-        run_id = datetime.now().strftime("%Y%m%d%H%M%S")
+        problem = _analysis_param_error(period, lookback, fast, slow, signal_period)
+        if problem:
+            self._send_json({"error": problem}, status=400)
+            return
+
+        run_id = _new_run_id()
         output_dir = os.path.join(RUNS_DIR, run_id)
         os.makedirs(output_dir, exist_ok=True)
 
@@ -764,21 +793,28 @@ def _build_email_body(
     funnel: dict | None = None,
     insider: dict | None = None,
     ml_avoid: dict | None = None,
+    *,
+    summary: dict | None = None,
+    body_lines: list[str] | None = None,
 ) -> str:
-    """Render the HTML email body for *results*."""
-    summary = build_report_summary(results)
-    exposure = summarize_market_correlation(results)
+    """Render the HTML email body for *results*.
 
-    body_lines = build_email_body_lines(
-        results,
-        run_id,
-        summary,
-        market_trend=market_trend,
-        funnel=funnel,
-        exposure=exposure,
-        insider=insider,
-        ml_avoid=ml_avoid,
-    )
+    *summary* and *body_lines* are computed here when not passed;
+    send_email_report passes the ones it already built for the plain-text part.
+    """
+    if summary is None:
+        summary = build_report_summary(results)
+    if body_lines is None:
+        body_lines = build_email_body_lines(
+            results,
+            run_id,
+            summary,
+            market_trend=market_trend,
+            funnel=funnel,
+            exposure=summarize_market_correlation(results),
+            insider=insider,
+            ml_avoid=ml_avoid,
+        )
 
     attachments = attachment_names(chart_paths, run_id)
 
@@ -830,21 +866,19 @@ def send_email_report(
     msg["From"] = smtp_config.user
     msg["To"] = ", ".join(smtp_config.recipients)
 
-    # Plain-text alternative carries the same content, for clients that reject HTML.
-    msg.set_content(
-        "\n".join(
-            build_email_body_lines(
-                results,
-                run_id,
-                summary,
-                market_trend=market_trend,
-                funnel=funnel,
-                exposure=summarize_market_correlation(results),
-                insider=insider,
-                ml_avoid=ml_avoid,
-            )
-        )
+    # Plain-text alternative carries the same content, for clients that reject
+    # HTML. Built once and handed to the HTML renderer, which embeds it too.
+    body_lines = build_email_body_lines(
+        results,
+        run_id,
+        summary,
+        market_trend=market_trend,
+        funnel=funnel,
+        exposure=summarize_market_correlation(results),
+        insider=insider,
+        ml_avoid=ml_avoid,
     )
+    msg.set_content("\n".join(body_lines))
     msg.add_alternative(
         _build_email_body(
             results,
@@ -854,6 +888,8 @@ def send_email_report(
             funnel=funnel,
             insider=insider,
             ml_avoid=ml_avoid,
+            summary=summary,
+            body_lines=body_lines,
         ),
         subtype="html",
     )
@@ -1048,7 +1084,7 @@ def _run_report_now() -> None:
     smtp_config = load_smtp_config_from_env()
     verify_smtp_login(smtp_config)
 
-    run_id = datetime.now().strftime("%Y%m%d%H%M%S")
+    run_id = _new_run_id()
     output_dir = os.path.join(RUNS_DIR, run_id)
     os.makedirs(output_dir, exist_ok=True)
 

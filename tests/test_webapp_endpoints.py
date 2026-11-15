@@ -125,3 +125,36 @@ def test_paths_outside_a_served_directory_are_rejected(tmp_path) -> None:
     assert _inside(str(base), str(base))
     assert not _inside(str(base), str(tmp_path / "web_runs_evil" / "x.png"))
     assert not _inside(str(base), str(base / ".." / "webapp" / "index.html"))
+
+
+@pytest.mark.parametrize("params,fragment", [
+    ({"fast": 26, "slow": 12}, "slow must be greater"),
+    ({"fast": 0}, "at least 1"),
+    ({"period": 20}, "period must be between"),
+    ({"lookback": 0}, "lookback"),
+])
+def test_analyze_rejects_parameters_that_cannot_produce_a_result(params, fragment) -> None:
+    with patch("us_macd_webapp.run_analysis") as run:
+        server, thread = _start_server()
+        port = server.server_address[1]
+        try:
+            request = Request(
+                f"http://127.0.0.1:{port}/api/analyze",
+                data=json.dumps({"codes_text": "AAPL", **params}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with pytest.raises(HTTPError) as excinfo:
+                urlopen(request)
+            assert excinfo.value.code == 400
+            assert fragment in json.load(excinfo.value)["error"]
+            run.assert_not_called()
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def test_run_ids_in_the_same_second_differ() -> None:
+    from us_macd_webapp import _new_run_id
+
+    assert len({_new_run_id() for _ in range(50)}) == 50

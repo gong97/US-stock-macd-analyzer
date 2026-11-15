@@ -51,6 +51,11 @@ MIN_INTERVAL = 0.12     # seconds between SEC requests (fair access allows 10 a 
 CONSTITUENTS_MAX_AGE = 30
 KEEP_DAYS = 45          # cached filings older than this are pruned
 MAX_ROWS = 15
+ATTEMPTS = 4            # tries per SEC request
+# A day's index is published that evening. A 404 for a day at least this many
+# calendar days back is a holiday (or never coming), so it is cached like any
+# other answer instead of being asked again on every run.
+SETTLED_DAYS = 3
 
 EVIDENCE = (
     "Tested 2015-2026 on SEC Form 4 (scripts/replicate_insider.py): after "
@@ -82,7 +87,7 @@ class _Sec:
     def get(self, url: str) -> str | None:
         """Text at url; None on 404. Raises after repeated failures."""
         error: Exception | None = None
-        for attempt in range(4):
+        for attempt in range(ATTEMPTS):
             wait = MIN_INTERVAL - (time.monotonic() - self.last)
             if wait > 0:
                 time.sleep(wait)
@@ -103,7 +108,8 @@ class _Sec:
                 if response.status_code == 403:  # SEC's HTML block page: retrying will not help
                     raise RuntimeError("SEC refused the request (HTTP 403 block page): check SEC_USER_AGENT")
                 error = RuntimeError(f"HTTP {response.status_code}")
-            time.sleep(2 ** attempt)
+            if attempt < ATTEMPTS - 1:  # no point waiting after the last try
+                time.sleep(2 ** attempt)
         raise RuntimeError(f"SEC request failed for {url}: {error}")
 
 
@@ -241,13 +247,20 @@ def _sp500_issuers() -> dict[int, tuple[str, str]]:
     return out
 
 
-def _index_rows(sec: _Sec, day: date) -> list[dict] | None:
-    """Form 4 rows for one day; None when EDGAR has no index (holiday, or not yet published)."""
+def _index_rows(sec: _Sec, day: date, today: date) -> list[dict] | None:
+    """Form 4 rows for one day; None when EDGAR has no index (holiday, or not yet published).
+
+    A missing index for a settled day (SETTLED_DAYS or more back) is cached as
+    null; a recent one is asked again next run, since it may just be late.
+    """
     cache = CACHE_DIR / "index" / f"{day:%Y%m%d}.json"
     if cache.is_file():
         return json.loads(cache.read_text(encoding="utf-8"))
     text = sec.get(INDEX_URL.format(y=day.year, q=(day.month - 1) // 3 + 1, ymd=f"{day:%Y%m%d}"))
     if text is None:
+        if (today - day).days >= SETTLED_DAYS:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_text("null", encoding="utf-8")
         return None
     rows = parse_index(text)
     cache.parent.mkdir(parents=True, exist_ok=True)
@@ -301,7 +314,7 @@ def recent_insider_buys(today: date | None = None) -> dict:
             day = today - timedelta(days=back)
             if day.weekday() >= 5:
                 continue
-            found = _index_rows(sec, day)
+            found = _index_rows(sec, day, today)
             if found is None:
                 continue
             days.append(day)

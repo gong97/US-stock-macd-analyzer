@@ -10,7 +10,7 @@ compare against, but the right starting point is the known-working config
 rather than a fresh guess.
 """
 
-import os
+from us_env import env_int
 
 LGB_PARAMS = dict(
     loss="mse",
@@ -21,7 +21,7 @@ LGB_PARAMS = dict(
     lambda_l2=580.9768,
     max_depth=8,
     num_leaves=210,
-    num_threads=int(os.environ.get("QLIB_LGB_NUM_THREADS", "4")),
+    num_threads=env_int("QLIB_LGB_NUM_THREADS", 4),
     # Only used when fixed_trees is 0: training then falls back to early
     # stopping against the validation segment.
     num_boost_round=1000,

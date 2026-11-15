@@ -165,3 +165,13 @@ def test_section_explains_how_the_flags_are_computed(tmp_path: Path) -> None:
     for out in (text, html_text):
         assert "squeeze risk = short interest &gt;= 20% of float" in out or "squeeze risk = short interest >= 20% of float" in out
         assert "5 days to cover (shares short / average daily volume)" in out
+
+
+def test_zero_is_shown_as_zero_and_beta_is_rounded() -> None:
+    from us_ml_avoid import describe_rows
+
+    info = {"bottom": [{"symbol": "ZZ", "score": -0.5, "close": 12.0}], "list_min_close": 10.0}
+    market = {"ZZ": {"price": 12.0, "chg_1d": 0.0, "shortRatio": 0.0, "beta": 1.23456}}
+    row = describe_rows(info, market)[0]
+    assert "0.0 days to cover" in row["size"]
+    assert "beta 1.23 |" in row["context"]

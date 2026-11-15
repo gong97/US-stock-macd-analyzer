@@ -22,6 +22,8 @@ import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from us_env import env_int
+
 logger = logging.getLogger(__name__)
 
 CACHE_PATH = Path(
@@ -30,7 +32,7 @@ CACHE_PATH = Path(
 
 # Refresh interval. Index membership and sector reclassifications move slowly;
 # a month-old map is not a source of error worth a network call per run.
-CACHE_MAX_AGE_DAYS = int(os.environ.get("US_SECTOR_CACHE_DAYS", "30"))
+CACHE_MAX_AGE_DAYS = env_int("US_SECTOR_CACHE_DAYS", 30)
 
 CONSTITUENTS_URL = (
     "https://raw.githubusercontent.com/datasets/s-and-p-500-companies"

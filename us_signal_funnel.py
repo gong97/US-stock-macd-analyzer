@@ -17,9 +17,10 @@ loosen the trigger thresholds, which is the wrong fix for two of the three.
 
 from __future__ import annotations
 
-import os
 import re
 from datetime import date, datetime, timedelta
+
+from us_env import env_int
 
 # Freshness window in calendar days. Signals older than this are omitted from
 # the report.
@@ -28,7 +29,7 @@ from datetime import date, datetime, timedelta
 # a 60-bar lookback was the real reason the A-share build appeared to "never
 # generate signals": triggers were being found and then silently discarded for
 # being older than a week.
-SIGNAL_FRESHNESS_DAYS = int(os.environ.get("SIGNAL_FRESHNESS_DAYS", "30"))
+SIGNAL_FRESHNESS_DAYS = env_int("SIGNAL_FRESHNESS_DAYS", 30)
 
 # Trigger types that mean "no actual signal fired". Shared with the report
 # builder so its "triggered" counts and this funnel never disagree.

@@ -112,3 +112,26 @@ class TestYfinanceCacheLocation:
 
         yf_mock.set_tz_cache_location.assert_called_once_with(cache_dir)
         assert os.path.isdir(cache_dir)
+
+
+def test_yfinance_quiet_switch_is_per_thread() -> None:
+    """Muting yfinance in one thread must not mute it in another (a process-wide level did)."""
+    import logging
+    import threading
+
+    from us_macd_analyzer import _YF_QUIET
+
+    record = logging.LogRecord("yfinance", logging.ERROR, __file__, 1, "404", None, None)
+    seen: dict[str, bool] = {}
+
+    _YF_QUIET.active = True
+    try:
+        assert _YF_QUIET.filter(record) is False
+        other = threading.Thread(target=lambda: seen.update(other=_YF_QUIET.filter(record)))
+        other.start()
+        other.join()
+    finally:
+        _YF_QUIET.active = False
+
+    assert seen["other"] is True
+    assert _YF_QUIET.filter(record) is True

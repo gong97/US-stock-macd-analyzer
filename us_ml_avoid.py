@@ -26,10 +26,12 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from us_env import env_int
+
 logger = logging.getLogger(__name__)
 
 # Published weekly; a little over a week of slack for a missed Saturday run.
-MAX_AGE_DAYS = int(os.environ.get("US_ML_AVOID_MAX_AGE_DAYS", "10"))
+MAX_AGE_DAYS = env_int("US_ML_AVOID_MAX_AGE_DAYS", 10)
 # Training freshness, checked separately: a fresh ranking can come from a model
 # that stopped learning long ago (us_train_qlib_model.py's defaults train to
 # about 330 days back). us_ml_publish.py retrains every run to 12 sessions
@@ -201,6 +203,12 @@ def _pct(v, signed: bool = False) -> str:
     return f"{v:+.1%}" if signed else f"{v:.1%}"
 
 
+def _plain(v, spec: str = ".2f") -> str:
+    """A number as text, "n/a" only when it is missing (0 is a value)."""
+    v = _num(v)
+    return "n/a" if v is None else format(v, spec)
+
+
 def _shares(v) -> str:
     v = _num(v)
     if v is None:
@@ -234,11 +242,11 @@ def describe_rows(info: dict, market: dict[str, dict]) -> list[dict]:
 
         size = (f"Mkt cap {_money(m.get('marketCap'))} | avg $vol 20d {_money(m.get('dollar_volume_20d'))}"
                 f" | float {_shares(m.get('floatShares'))}"
-                f" | short {_pct(m.get('shortPercentOfFloat'))} of float, {_num(m.get('shortRatio')) or 'n/a'} days to cover"
+                f" | short {_pct(m.get('shortPercentOfFloat'))} of float, {_plain(m.get('shortRatio'), '.1f')} days to cover"
                 f"{short_chg}{si_date}")
         range_52w = f"52w ${lo:.2f}-${hi:.2f} {off_high}".rstrip() if lo and hi else "52w n/a"
         context = (f"20d {_pct(m.get('chg_20d'), True)} | {range_52w}"
-                   + f" | beta {_num(m.get('beta')) or 'n/a'} | daily range {_pct(m.get('range_pct_14d'))}"
+                   + f" | beta {_plain(m.get('beta'))} | daily range {_pct(m.get('range_pct_14d'))}"
                    f" | insiders {_pct(m.get('heldPercentInsiders'))}, institutions {_pct(m.get('heldPercentInstitutions'))}"
                    f" | next earnings {m.get('next_earnings', 'n/a')}"
                    f" | {m.get('sector', 'n/a')} / {m.get('industry', 'n/a')}")

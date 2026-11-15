@@ -50,13 +50,13 @@ def compute_relative_volume(
     return volume / rolling_mean
 
 
-def skill_1_pullback_to_ma(df: pd.DataFrame) -> bool:
+def skill_1_pullback_to_ma(df: pd.DataFrame, rv: pd.Series | None = None) -> bool:
     """Price touches SMA5/10 within ±1%, RV < 0.7, trend up."""
     if len(df) < 6 or "close" not in df.columns or "volume" not in df.columns:
         return False
 
     last_close = df["close"].iloc[-1]
-    rv = compute_relative_volume(df["volume"])
+    rv = compute_relative_volume(df["volume"]) if rv is None else rv
     if pd.isna(rv.iloc[-1]) or rv.iloc[-1] >= 0.7:
         return False
 
@@ -74,7 +74,7 @@ def skill_1_pullback_to_ma(df: pd.DataFrame) -> bool:
     return bool(last_close > df["close"].iloc[-6])
 
 
-def skill_2_low_zone_activity(df: pd.DataFrame) -> bool:
+def skill_2_low_zone_activity(df: pd.DataFrame, rv: pd.Series | None = None) -> bool:
     """Price within 120% of 60-day low, RV 1.0–2.5, prev 5-day avg RV < 0.8."""
     if len(df) < 61 or "close" not in df.columns or "volume" not in df.columns:
         return False
@@ -84,7 +84,7 @@ def skill_2_low_zone_activity(df: pd.DataFrame) -> bool:
     if pd.isna(low_60) or low_60 <= 0 or last_close > 1.2 * low_60:
         return False
 
-    rv = compute_relative_volume(df["volume"])
+    rv = compute_relative_volume(df["volume"]) if rv is None else rv
     rv_last = rv.iloc[-1]
     if pd.isna(rv_last) or not (1.0 <= rv_last <= 2.5):
         return False
@@ -96,12 +96,12 @@ def skill_2_low_zone_activity(df: pd.DataFrame) -> bool:
     return True
 
 
-def skill_3_high_rv_risk(df: pd.DataFrame) -> bool:
+def skill_3_high_rv_risk(df: pd.DataFrame, rv: pd.Series | None = None) -> bool:
     """RV > 3.0 and daily change < 7% — danger signal."""
     if len(df) < 2 or "close" not in df.columns or "volume" not in df.columns:
         return False
 
-    rv = compute_relative_volume(df["volume"])
+    rv = compute_relative_volume(df["volume"]) if rv is None else rv
     rv_last = rv.iloc[-1]
     if pd.isna(rv_last) or rv_last <= 3.0:
         return False
@@ -114,12 +114,12 @@ def skill_3_high_rv_risk(df: pd.DataFrame) -> bool:
     return bool(abs(last_close - prev_close) / prev_close < 0.07)
 
 
-def skill_4_high_zone_surge_risk(df: pd.DataFrame) -> bool:
+def skill_4_high_zone_surge_risk(df: pd.DataFrame, rv: pd.Series | None = None) -> bool:
     """RV > 4.0, change > 5%, price > 80% of 60-day high — extreme danger."""
     if len(df) < 61 or "close" not in df.columns or "volume" not in df.columns:
         return False
 
-    rv = compute_relative_volume(df["volume"])
+    rv = compute_relative_volume(df["volume"]) if rv is None else rv
     rv_last = rv.iloc[-1]
     if pd.isna(rv_last) or rv_last <= 4.0:
         return False
@@ -139,12 +139,12 @@ def skill_4_high_zone_surge_risk(df: pd.DataFrame) -> bool:
     return bool(last_close > 0.8 * high_60)
 
 
-def skill_5_low_volume_consolidation(df: pd.DataFrame) -> bool:
+def skill_5_low_volume_consolidation(df: pd.DataFrame, rv: pd.Series | None = None) -> bool:
     """3-day max RV < 0.5, 3-day price range < 3%, trend up."""
     if len(df) < 5 or "close" not in df.columns or "volume" not in df.columns:
         return False
 
-    rv = compute_relative_volume(df["volume"])
+    rv = compute_relative_volume(df["volume"]) if rv is None else rv
     last_three_rv = rv.iloc[-3:]
     if last_three_rv.isna().any() or last_three_rv.max() >= 0.5:
         return False
@@ -196,17 +196,31 @@ def danger_label(skill_3: bool, skill_4: bool) -> str | None:
     return None
 
 
-def compute_composite_score(
-    df: pd.DataFrame,
+def evaluate_skills(df: pd.DataFrame, rv: pd.Series | None = None) -> dict[str, bool]:
+    """All six flags in one pass, relative volume computed once.
+
+    Skills 1-5 each take the relative volume series; passing *rv* (or letting
+    this compute it) saves five recomputations per ticker. Skill 6 does not
+    use it.
+    """
+    if rv is None and "volume" in df.columns:
+        rv = compute_relative_volume(df["volume"])
+    return {
+        "skill_1": bool(skill_1_pullback_to_ma(df, rv=rv)),
+        "skill_2": bool(skill_2_low_zone_activity(df, rv=rv)),
+        "skill_3": bool(skill_3_high_rv_risk(df, rv=rv)),
+        "skill_4": bool(skill_4_high_zone_surge_risk(df, rv=rv)),
+        "skill_5": bool(skill_5_low_volume_consolidation(df, rv=rv)),
+        "skill_6": bool(skill_6_trend_filter(df)),
+    }
+
+
+def composite_from_flags(
+    flags: dict[str, bool],
     has_macd_divergence: bool = False,
 ) -> tuple[float, str]:
-    """Return (score, signal_label) applying the composite scoring formula."""
-    s1 = skill_1_pullback_to_ma(df)
-    s2 = skill_2_low_zone_activity(df)
-    s3 = skill_3_high_rv_risk(df)
-    s4 = skill_4_high_zone_surge_risk(df)
-    s5 = skill_5_low_volume_consolidation(df)
-    s6 = skill_6_trend_filter(df)
+    """Return (score, signal_label) from flags already computed by evaluate_skills."""
+    s1, s2, s3, s4, s5, s6 = (flags[f"skill_{i}"] for i in range(1, 7))
 
     if s3 or s4:
         label = "⚠️ Danger" if s3 else "🚨 Extreme Danger"
@@ -226,6 +240,14 @@ def compute_composite_score(
         label = "—"
 
     return float(score), label
+
+
+def compute_composite_score(
+    df: pd.DataFrame,
+    has_macd_divergence: bool = False,
+) -> tuple[float, str]:
+    """Return (score, signal_label) applying the composite scoring formula."""
+    return composite_from_flags(evaluate_skills(df), has_macd_divergence)
 
 
 # ── ML ──────────────────────────────────────────────────────────────────────

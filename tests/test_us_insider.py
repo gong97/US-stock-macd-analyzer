@@ -131,10 +131,11 @@ def test_window_skips_missing_days_and_reports_ok(monkeypatch, tmp_path: Path) -
     assert result["window"] == ["2026-09-18", "2026-10-02"]
     assert result["filings"] == 1  # the same accession under issuer and owner is fetched once
     assert result["items"][0]["ticker"] == "EXM"
-    # a second run reads the cache: only the still-missing days are asked again
+    # a second run reads the cache. The missing day a week back is settled and
+    # cached as missing; only today's, which may still be published, is asked again.
     FakeSec.count = 0
     recent_insider_buys(today=date(2026, 10, 5))
-    assert FakeSec.count == 2
+    assert FakeSec.count == 1
 
 
 def test_failure_is_reported_not_turned_into_an_empty_list(monkeypatch, tmp_path: Path) -> None:
@@ -203,3 +204,14 @@ def test_daily_workflow_passes_the_agent_and_keeps_the_cache() -> None:
     content = workflow.read_text(encoding="utf-8")
     assert "SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}" in content
     assert "cache/insider_daily" in content
+
+
+def test_no_wait_after_the_last_failed_attempt(monkeypatch) -> None:
+    monkeypatch.setattr(us_insider, "MIN_INTERVAL", 0.0)
+    waits: list[float] = []
+    monkeypatch.setattr(us_insider.time, "sleep", waits.append)
+    sec = us_insider._Sec("test-project test@example.com")
+    sec.session = type("S", (), {"get": lambda self, url, timeout: FakeResponse(503, "text/html")})()
+    with pytest.raises(RuntimeError, match="HTTP 503"):
+        sec.get("https://www.sec.gov/Archives/down")
+    assert waits == [1, 2, 4]  # between the four tries, none after the last

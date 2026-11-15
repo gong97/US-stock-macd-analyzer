@@ -288,12 +288,11 @@ Two things worth knowing before trusting a backtest over this data:
 .\scripts\register_task.ps1 -Unregister      # remove
 ```
 
-**Weekly, not daily.** This dataset feeds only the Qlib training path, and the
-ML overlay is disabled — the daily MACD report reads yfinance directly and
-never touches the binary store. Daily rebuilds were two minutes of work per
-weekday producing something nothing consumed. Weekly keeps the data close
-enough to current that resuming the ML work costs one incremental run instead
-of a full 22-minute rebuild.
+**Weekly, not daily.** Nothing reads this store every day: the daily MACD
+report reads yfinance directly, and the store's consumers are the weekly steps
+that run right after the build in the same task (`scripts/pit_universe.py`,
+`us_forward_archive.py`, `us_ml_publish.py`). Daily rebuilds were work on every
+weekday that nothing used.
 
 Saturday captures Friday's session. A missed run is caught up whenever the
 machine is next on (`StartWhenAvailable`), and a run with no new session is a
@@ -320,16 +319,16 @@ evening run would be marginally fresher but needs the machine on at a specific
 hour; a morning run only needs it on sometime that day, because
 `StartWhenAvailable` catches up a missed trigger.
 
-The trigger fires daily and the script decides whether there is a new session
-to capture, recording what it last built in `logs/last_bar.txt`. A redundant
-run costs a second; a Saturday run still rescues Friday's bar if the machine
-was off. Weekends and market holidays are skipped, Good Friday and observed
-dates included. Logs land in `logs/`, pruned after 30 days.
+The script works out the most recent completed session, walking back over
+weekends and market holidays (Good Friday and observed dates included), and
+skips the run when `logs/last_bar.txt` says that session is already built, so
+a redundant run costs a second. Logs land in `logs/`, pruned after 30 days.
 
-Why the rebuild is daily rather than weekly: measured on this dataset, the
-cross-sectional rank correlation of 20-day momentum against the current day
-is 0.95 after one day but 0.68 after five. A week-old ranking is a
-meaningfully different ranking.
+What weekly costs: measured on this dataset, the cross-sectional rank
+correlation of 20-day momentum against the current day is 0.95 after one day
+but 0.68 after five, so a week-old ranking is a meaningfully different
+ranking. That is why the published ML list carries its ranking date and the
+daily report refuses one more than 10 days old (`US_ML_AVOID_MAX_AGE_DAYS`).
 
 SPY, QQQ and IWM are downloaded alongside the constituents but excluded from
 `instruments/sp500.txt`. The relative-to-market features reference the

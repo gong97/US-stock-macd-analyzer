@@ -18,7 +18,7 @@ def test_compute_composite_score_formula_invariant(monkeypatch) -> None:
     dummy_df = pd.DataFrame({"close": [1.0, 1.1], "volume": [1.0, 1.0], "sma20": [1.0, 1.1]})
 
     def patch_skill(name: str, value: bool) -> None:
-        monkeypatch.setattr(sd, name, lambda df: value)
+        monkeypatch.setattr(sd, name, lambda df, rv=None: value)
 
     for s1 in (False, True):
         for s2 in (False, True):
@@ -77,12 +77,12 @@ def test_compute_composite_score_classification_thresholds(
     expected_label,
 ) -> None:
     dummy_df = pd.DataFrame({"close": [1.0, 1.1], "volume": [1.0, 1.0], "sma20": [1.0, 1.1]})
-    monkeypatch.setattr(sd, "skill_1_pullback_to_ma", lambda df: s1)
-    monkeypatch.setattr(sd, "skill_2_low_zone_activity", lambda df: s2)
-    monkeypatch.setattr(sd, "skill_3_high_rv_risk", lambda df: s3)
-    monkeypatch.setattr(sd, "skill_4_high_zone_surge_risk", lambda df: s4)
-    monkeypatch.setattr(sd, "skill_5_low_volume_consolidation", lambda df: s5)
-    monkeypatch.setattr(sd, "skill_6_trend_filter", lambda df: s6)
+    monkeypatch.setattr(sd, "skill_1_pullback_to_ma", lambda df, rv=None: s1)
+    monkeypatch.setattr(sd, "skill_2_low_zone_activity", lambda df, rv=None: s2)
+    monkeypatch.setattr(sd, "skill_3_high_rv_risk", lambda df, rv=None: s3)
+    monkeypatch.setattr(sd, "skill_4_high_zone_surge_risk", lambda df, rv=None: s4)
+    monkeypatch.setattr(sd, "skill_5_low_volume_consolidation", lambda df, rv=None: s5)
+    monkeypatch.setattr(sd, "skill_6_trend_filter", lambda df, rv=None: s6)
 
     score, label = sd.compute_composite_score(dummy_df, has_macd_divergence=has_div)
 
@@ -120,3 +120,23 @@ def test_no_danger_no_label() -> None:
     from signal_detector import danger_label
 
     assert danger_label(skill_3=False, skill_4=False) is None
+
+
+def test_evaluate_skills_matches_the_individual_flags(sample_ohlcv_df_300) -> None:
+    """One shared relative-volume series gives the same flags as each skill computing its own."""
+    from us_macd_analyzer import compute_indicators
+
+    df = sample_ohlcv_df_300.copy()
+    compute_indicators(df)
+    for end in range(70, len(df), 7):
+        part = df.iloc[:end]
+        flags = sd.evaluate_skills(part)
+        assert flags == {
+            "skill_1": sd.skill_1_pullback_to_ma(part),
+            "skill_2": sd.skill_2_low_zone_activity(part),
+            "skill_3": sd.skill_3_high_rv_risk(part),
+            "skill_4": sd.skill_4_high_zone_surge_risk(part),
+            "skill_5": sd.skill_5_low_volume_consolidation(part),
+            "skill_6": sd.skill_6_trend_filter(part),
+        }
+        assert sd.compute_composite_score(part) == sd.composite_from_flags(flags)

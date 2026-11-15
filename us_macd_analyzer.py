@@ -21,25 +21,63 @@ from __future__ import annotations
 import os
 import re
 import logging
-from dataclasses import asdict, dataclass, field
+import tempfile
+import threading
+from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Literal
 
 import pandas as pd
 
 from signal_detector import (
-    compute_composite_score,
-    danger_label,
+    composite_from_flags,
     compute_relative_volume,
-    skill_1_pullback_to_ma,
-    skill_2_low_zone_activity,
-    skill_3_high_rv_risk,
-    skill_4_high_zone_surge_risk,
-    skill_5_low_volume_consolidation,
-    skill_6_trend_filter,
+    danger_label,
+    evaluate_skills,
 )
 
 logger = logging.getLogger(__name__)
+
+# matplotlib reads MPLCONFIGDIR once, on its first import, and otherwise
+# caches fonts under the home directory, which a CI runner may not be able to
+# write. Set at module import so it precedes any matplotlib import made
+# through this module; us_macd_webapp imports this module before matplotlib
+# for the same reason. tempfile.gettempdir() is /tmp on the runner and %TEMP%
+# on Windows: the old literal "/tmp/matplotlib" became C:\tmp\matplotlib there.
+os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
+try:
+    os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+except OSError:
+    pass  # matplotlib then warns and uses a temporary directory of its own
+
+
+class _QuietInThisThread(logging.Filter):
+    """Drops yfinance records logged by a thread that switched it on.
+
+    Changing the yfinance logger's level for the length of a call (as
+    check_earnings_warning did) is process-wide: two request threads
+    interleaving set / restore could leave it at CRITICAL for good. A
+    thread-local switch silences only the thread that asked.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._local = threading.local()
+
+    @property
+    def active(self) -> bool:
+        return getattr(self._local, "active", False)
+
+    @active.setter
+    def active(self, value: bool) -> None:
+        self._local.active = value
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return not self.active
+
+
+_YF_QUIET = _QuietInThisThread()
+logging.getLogger("yfinance").addFilter(_YF_QUIET)
 
 # ── Data Models ───────────────────────────────────────────────────────────────
 
@@ -100,21 +138,6 @@ class SellSignal:
 
 
 @dataclass
-class SkillsResult:
-    """Boolean activation state of each of the six trading skills."""
-
-    skill_1: bool   # Pullback to MA
-    skill_2: bool   # Low-zone activity
-    skill_3: bool   # High RV risk (danger)
-    skill_4: bool   # High-zone surge risk (extreme danger)
-    skill_5: bool   # Low-volume consolidation
-    skill_6: bool   # Trend filter
-    relative_volume: float
-    composite_score: float
-    signal_label: str
-
-
-@dataclass
 class SmtpConfig:
     """SMTP credentials and recipient list for email reporting."""
 
@@ -123,35 +146,6 @@ class SmtpConfig:
     user: str
     password: str
     recipients: list[str]           # Parsed from comma-separated REPORT_EMAIL_TO
-
-
-@dataclass
-class AnalyzeRequest:
-    """Parameters for a single analysis run submitted via the web API."""
-
-    codes_text: str
-    period: int = 300
-    lookback: int = 60
-    order: str = "desc"
-    fast: int = 12
-    slow: int = 26
-    signal: int = 9
-
-
-@dataclass
-class TickerResult:
-    """Per-ticker result included in the API response."""
-
-    ticker: str
-    name: str
-    has_bullish_divergence: bool
-    has_bearish_divergence: bool
-    buy_signal: dict | None
-    sell_signals: list[dict]
-    skills: dict
-    earnings_warning: bool
-    chart_url: str | None
-    error: str | None = None
 
 
 # ── Ticker Parsing ────────────────────────────────────────────────────────────
@@ -224,7 +218,6 @@ _YF_CACHE_DIR: str | None = None
 def _ensure_yf_cache(cache_dir: str | None) -> None:
     """Point yfinance's on-disk caches at *cache_dir* (default: a temp subdir), once."""
     global _YF_CACHE_DIR
-    import tempfile
     import yfinance as yf
 
     if cache_dir is None:
@@ -685,11 +678,10 @@ def detect_buy_signal(
     recent_low = df["close"].iloc[max(0, trough2 - 20):trough2 + 1].min()
 
     proximity_checks: list[bool] = []
-    for sma_col in ("sma60", "sma120"):
-        if sma_col in df.columns:
-            sma_value = df[sma_col].iloc[trough2]
-            if pd.notna(sma_value) and sma_value > 0:
-                proximity_checks.append(abs(trough2_close - sma_value) / sma_value <= 0.10)
+    if "sma60" in df.columns:
+        sma_value = df["sma60"].iloc[trough2]
+        if pd.notna(sma_value) and sma_value > 0:
+            proximity_checks.append(abs(trough2_close - sma_value) / sma_value <= 0.10)
 
     if pd.notna(recent_low) and recent_low > 0:
         proximity_checks.append((trough2_close - recent_low) / recent_low <= 0.05)
@@ -1016,11 +1008,9 @@ def check_earnings_warning(
     # ETFs and funds have no earnings calendar, so Yahoo answers the
     # fundamentals endpoint with a 404. That is an expected outcome here, not a
     # failure, but yfinance prints it through its own logger before returning.
-    # Muting that logger for the duration keeps a normal run's output clean --
-    # six 404s per run otherwise look like something is broken.
-    yf_logger = logging.getLogger("yfinance")
-    previous_level = yf_logger.level
-    yf_logger.setLevel(logging.CRITICAL)
+    # Muting it for this thread, for the duration, keeps a normal run's output
+    # clean -- six 404s per run otherwise look like something is broken.
+    _YF_QUIET.active = True
     try:
         calendar = yf.Ticker(ticker).calendar
         earnings_date = extract_earnings_date(calendar)
@@ -1032,7 +1022,7 @@ def check_earnings_warning(
         logger.debug("Failed to fetch earnings calendar for %s: %s", ticker, exc)
         return False
     finally:
-        yf_logger.setLevel(previous_level)
+        _YF_QUIET.active = False
 
 
 def generate_chart(
@@ -1045,16 +1035,6 @@ def generate_chart(
     output_path: str,
 ) -> None:
     """Save two-panel candlestick + MACD chart as PNG."""
-    import tempfile
-
-    os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
-    try:
-        os.makedirs("/tmp/matplotlib", exist_ok=True)
-    except OSError:
-        # Fallback on Windows or environments where /tmp is unavailable.
-        os.environ.setdefault("MPLCONFIGDIR", os.path.join(tempfile.gettempdir(), "matplotlib"))
-        os.makedirs(os.path.join(tempfile.gettempdir(), "matplotlib"), exist_ok=True)
-
     import matplotlib
     import matplotlib.dates as mdates
     from matplotlib.figure import Figure
@@ -1249,22 +1229,20 @@ def analyze_ticker(
 
     # The score is retired from the report (see signal_detector) and no longer
     # gates the ML rank; it stays in skills for research. Its buy labels are not
-    # carried at all.
-    composite_score, _ = compute_composite_score(df, has_macd_divergence=bullish is not None)
-    rv_series = compute_relative_volume(df["volume"]) if "volume" in df.columns else pd.Series(dtype=float)
-    relative_volume = float(rv_series.iloc[-1]) if len(rv_series) > 0 and pd.notna(rv_series.iloc[-1]) else None
-    skill_3 = bool(skill_3_high_rv_risk(df))
-    skill_4 = bool(skill_4_high_zone_surge_risk(df))
+    # carried at all. Relative volume and the six flags are each computed once.
+    rv_series = compute_relative_volume(df["volume"]) if "volume" in df.columns else None
+    flags = evaluate_skills(df, rv=rv_series)
+    composite_score, _ = composite_from_flags(flags, has_macd_divergence=bullish is not None)
+    relative_volume = (
+        float(rv_series.iloc[-1])
+        if rv_series is not None and len(rv_series) > 0 and pd.notna(rv_series.iloc[-1])
+        else None
+    )
     result["skills"] = {
-        "skill_1": bool(skill_1_pullback_to_ma(df)),
-        "skill_2": bool(skill_2_low_zone_activity(df)),
-        "skill_3": skill_3,
-        "skill_4": skill_4,
-        "skill_5": bool(skill_5_low_volume_consolidation(df)),
-        "skill_6": bool(skill_6_trend_filter(df)),
+        **flags,
         "relative_volume": relative_volume,
         "composite_score": composite_score,
-        "danger": danger_label(skill_3, skill_4),
+        "danger": danger_label(flags["skill_3"], flags["skill_4"]),
     }
 
     chart_path = os.path.join(output_dir, f"{ticker}.png")
