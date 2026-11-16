@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-13T20:33:53+00:00",
+ "generated_at": "2026-11-16T22:57:02+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -239,6 +239,20 @@
     "Customer concentration: HPC/AI (dominated by a small number of large fabless customers) is now the majority of revenue; any slowdown in hyperscaler AI capex or a share shift (e.g., a major customer du…",
     "Execution risk on the ~$165B+ committed Arizona buildout (labor, water, and visa constraints have been publicly flagged)",
     "Capex intensity (~30–37% of revenue) structurally compresses free cash flow for the duration of the buildout"
+   ]
+  },
+  "V": {
+   "date": "2026-11-16",
+   "name": "Visa Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/11/V_20261116.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Litigation/regulatory accrual risk: Visa booked a $2.2B FY2025 accrual for interchange multidistrict litigation; the broader $38B Visa/Mastercard merchant swipe-fee settlement received preliminary cou…",
+    "Goodwill concentration: goodwill is 58% of equity after an accelerating bolt-on acquisition pace (Currencycloud, Pismo, Featurespace, Prisma) — any integration misstep or VAS growth disappointment rai…",
+    "Dilution/buyback dependency: EPS growth has been partly buyback-driven ($20.7B repurchased in FY2026 alone); a slowdown in repurchase pace (e.g., from a large litigation cash outflow) would mechanical…",
+    "Key-person/governance: mega-cap size limits single-person risk, but leadership transitions in payments-network strategy carry execution risk given VAS's growing share of revenue mix."
    ]
   }
  }
