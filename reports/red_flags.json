@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-16T22:57:02+00:00",
+ "generated_at": "2026-11-17T21:45:30+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -161,6 +161,20 @@
     "CEO succession — Jamie Dimon's eventual transition remains one of the most closely watched single-name governance risks in US large-cap financials; any disorderly transition could compress the multipl…",
     "The Q3 2026 securities-loss item ($658M pretax) is a reminder that the large available-for-sale/held-to-maturity securities book in the Corporate segment can generate mark-to-market volatility.",
     "Continued elevated CIB (markets/banking) revenue is partly cyclical; a normalization in trading and underwriting activity would pressure the segment that drove most of the YoY earnings growth in Q3 20…"
+   ]
+  },
+  "MA": {
+   "date": "2026-11-17",
+   "name": "Mastercard Incorporated",
+   "confidence": "Medium",
+   "report": "reports/2026/11/MA_20261117.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Litigation/settlement risk: Mastercard and Visa's proposed interchange-fee settlement with merchants received preliminary approval in June 2026, but nearly 1,000 businesses/associations have filed obj…",
+    "Regulatory fee compression: Even under the proposed settlement, issuer interchange would fall only ~0.1 percentage point for five years — a small direct hit, but it establishes a precedent that regula…",
+    "Margin-expansion execution risk: The DCF's bull case depends on VAS mix continuing to outgrow the network segment (23% vs. 12% growth in 2025); any deceleration in cyber/data-analytics demand would co…",
+    "Dilution: Minimal — SBC is only 1.8% of revenue, and net share count is shrinking via buybacks, not growing."
    ]
   },
   "MSFT": {

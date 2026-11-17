@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-16 22:57 | 16 ticker(s), latest report each
+Generated 2026-11-17 21:45 | 17 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -12,6 +12,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | BRK-B | Berkshire Hathaway Inc. | 2026-11-04 | $476 | $559 | $652 | $578.85 | −3.4% | Medium |
 | JPM | JPMorgan Chase & Co. | 2026-11-03 | $273 | $313 | $353 | $337.55 | -7.2% | Medium |
 | CRM | Salesforce, Inc. | 2026-11-11 | $126.17 | $198.57 | $287.23 | $217.58 | −8.7% | Medium |
+| MA | Mastercard Incorporated | 2026-11-17 | $324 | $522 | $775 | $645.73 | ≈ −19% | Medium |
 | V | Visa Inc. | 2026-11-16 | $247.37 | $344.72 | $472.71 | $426.46 | -19.2% | Medium |
 | MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
