@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-17 21:45 | 17 ticker(s), latest report each
+Generated 2026-11-18 21:25 | 18 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -9,6 +9,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | TSLA | Tesla, Inc. | 2026-11-02 | $16.80 | $21.48 | $49.15 | $403.82 | (94.7%) | Medium |
 | BF-B | Brown-Forman Corporation | 2026-11-05 | $27.14 | $38.68 | $54.80 | $30.89 | +25.2% | Medium |
 | ADBE | Adobe Inc. | 2026-11-12 | $200.30 | $292.97 | $408.83 | $238.66 | +22.8% | Medium |
+| UNH | UnitedHealth Group Incorporated | 2026-11-18 | $213 | $341 | $516 | $349.91 | −2.6% | Medium |
 | BRK-B | Berkshire Hathaway Inc. | 2026-11-04 | $476 | $559 | $652 | $578.85 | −3.4% | Medium |
 | JPM | JPMorgan Chase & Co. | 2026-11-03 | $273 | $313 | $353 | $337.55 | -7.2% | Medium |
 | CRM | Salesforce, Inc. | 2026-11-11 | $126.17 | $198.57 | $287.23 | $217.58 | −8.7% | Medium |
