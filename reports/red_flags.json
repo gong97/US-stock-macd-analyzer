@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-18T21:25:01+00:00",
+ "generated_at": "2026-11-19T21:31:02+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -142,6 +142,20 @@
     "Earnings-quality / GAAP distortion: a large and growing share of reported net income (H1 FY2026: a substantial portion of $174.8B) comes from unrealized mark-to-market gains on strategic equity stakes…",
     "Advertising concentration: >70% of FY2025 revenue came from online advertising (10-K); a macro slowdown or ad-market share loss to AI-native competitors would disproportionately hit the core business.",
     "Dilution/SBC: moderate at ~6.4% of TTM revenue — not currently a red flag, but worth monitoring as AI talent competition intensifies."
+   ]
+  },
+  "JNJ": {
+   "date": "2026-11-19",
+   "name": "Johnson & Johnson",
+   "confidence": "Medium",
+   "report": "reports/2026/11/JNJ_20261119.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Talc litigation settlement is not yet final — it requires ≥95% claimant participation; failure to reach that threshold could reopen tail liability beyond the ~$5.5–7.0B already charged",
+    "DePuy Synthes/Orthopaedics spin-off (targeted mid-2027) is a significant structural change; execution risk includes stranded costs, dis-synergies, and the standalone entity's ability to compete withou…",
+    "MedTech growth decelerated sharply in Q3 2026 (+2.5%) — a continuation could pressure the \"diversification premium\" the market currently assigns JNJ",
+    "Loss-of-exclusivity exposure on Stelara (biosimilar erosion already underway) and eventual LOEs on newer blockbusters (Darzalex, Tremfya) later in the decade"
    ]
   },
   "JPM": {

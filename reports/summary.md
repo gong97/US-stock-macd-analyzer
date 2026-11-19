@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-18 21:25 | 18 ticker(s), latest report each
+Generated 2026-11-19 21:31 | 19 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -11,6 +11,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | ADBE | Adobe Inc. | 2026-11-12 | $200.30 | $292.97 | $408.83 | $238.66 | +22.8% | Medium |
 | UNH | UnitedHealth Group Incorporated | 2026-11-18 | $213 | $341 | $516 | $349.91 | −2.6% | Medium |
 | BRK-B | Berkshire Hathaway Inc. | 2026-11-04 | $476 | $559 | $652 | $578.85 | −3.4% | Medium |
+| JNJ | Johnson & Johnson | 2026-11-19 | $161.73 | $254.93 | $408.60 | $267.14 | -4.6% | Medium |
 | JPM | JPMorgan Chase & Co. | 2026-11-03 | $273 | $313 | $353 | $337.55 | -7.2% | Medium |
 | CRM | Salesforce, Inc. | 2026-11-11 | $126.17 | $198.57 | $287.23 | $217.58 | −8.7% | Medium |
 | MA | Mastercard Incorporated | 2026-11-17 | $324 | $522 | $775 | $645.73 | ≈ −19% | Medium |
