@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-19T21:31:02+00:00",
+ "generated_at": "2026-11-20T21:06:02+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -239,6 +239,20 @@
     "Customer in-house silicon: several large customers (hyperscalers) are developing custom AI accelerators; the 10-K explicitly names this as a competitive risk alongside AMD and Intel.",
     "Inventory/write-down risk: inventory grew ~112% y/y in FY2026 against 65.6% revenue growth, and the company already took a $4.5B H20-related write-down in FY2026 following an abrupt export-policy chan…",
     "Capital allocation tension: simultaneously raising $25B+ of new long-term debt while repurchasing nearly $80B of stock over FY2026+H1 FY2027 is unusual for a company with $62B+ of cash; warrants monit…"
+   ]
+  },
+  "PG": {
+   "date": "2026-11-20",
+   "name": "The Procter & Gamble Company",
+   "confidence": "Medium",
+   "report": "reports/2026/11/PG_20261120.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Restructuring execution risk — the FY2026–27 plan targets ~7,000 role eliminations and $1.5B in annual productivity savings; delays or cost overruns would directly compress the margin assumptions driv…",
+    "Tariff and commodity cost inflation — guided at ~$500M after-tax for FY2026; a further escalation in trade policy would pressure margins beyond the base case.",
+    "Brand/category divestitures under the restructuring plan could shrink the revenue base in ways not captured in a single consolidated growth assumption.",
+    "Dilution from equity compensation is not a major flag here (SBC checks passed cleanly in validation), but buyback pace (~$6.5B in FY2025) needs to keep offsetting share issuance to sustain per-share v…"
    ]
   },
   "TSLA": {
