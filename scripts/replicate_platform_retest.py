@@ -88,7 +88,7 @@ leaves the first quarter thin); signal days 2016-01-04 ~ 2026-10-08 (2,707).
     Rs low-volume  9,098;  long platform R / F / B 5,659 / 4,206 / 21,628;  S&P 500 (today's list) R 2,181
 Per year R 688 (2016) ~ 1,606 (2021): far more even than A-shares (no bull-year bunching).
 
-Result (2026-11-19; registered 1b9cccc; 4,437 broad_pit symbols, 200 common-shift draws; threshold |t| >= 4.93,
+Result (2026-11-19; registered 9349691; 4,437 broad_pit symbols, 200 common-shift draws; threshold |t| >= 4.93,
 null median 2.54)
 ------------------------------------------------------------------------------------------------------------
 **No direction. The A-share result does not replicate: on US stocks a retest of a broken base is followed by
