@@ -88,6 +88,24 @@ leaves the first quarter thin); signal days 2016-01-04 ~ 2026-10-08 (2,707).
     Rs low-volume  9,098;  long platform R / F / B 5,659 / 4,206 / 21,628;  S&P 500 (today's list) R 2,181
 Per year R 688 (2016) ~ 1,606 (2021): far more even than A-shares (no bull-year bunching).
 
+Result (2026-11-19; registered 1b9cccc; 4,437 broad_pit symbols, 200 common-shift draws; threshold |t| >= 4.93,
+null median 2.54)
+------------------------------------------------------------------------------------------------------------
+**No direction. The A-share result does not replicate: on US stocks a retest of a broken base is followed by
+neither out- nor underperformance. "Retest underperforms" is A-share-specific; nothing changes in either repo.**
+    R1 H10   -0.0040  t -0.71  54% of 43 quarters  halves -0.0115 / +0.0032   (A-shares t -3.46 / -7.02)
+    R2 H20   -0.0028  t -0.53  56% of 43           halves -0.0079 / +0.0020   (A-shares t -4.70 / -7.15)
+Reported only (cannot overturn the above):
+- Residual (past 5/20/60-day control): H10 -0.0019 (t -0.39), H20 +0.0006 (t +0.13).
+- Failed breakouts: H10 +0.0049 (t +0.87), H20 +0.0056 (t +0.96) -- no penalty for falling back into the base.
+- Breakout-day buy: H10 -0.0073 (t -1.88), H20 -0.0071 (t -1.56), weaker in the second half -- a faint echo of
+  the A-share "buying the breakout lags", far below any bar (A-shares t -7 ~ -10).
+- Low-volume retests -0.0044 / -0.0039 (|t| < 0.8); top third by dollar volume +0.0055 / -0.0019; long platform
+  +0.0005 / +0.0048 -- nothing.
+- S&P 500 members (TODAY's list): +0.0235 (t +2.45) / +0.0329 (t +3.39), 67% / 69% of quarters. Not evidence:
+  today's list is exactly where survivorship bites this pattern hardest (names whose breakouts kept working
+  grew into the index; failures dropped out). Testing it would need point-in-time S&P membership.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_platform_retest.py --count-only
