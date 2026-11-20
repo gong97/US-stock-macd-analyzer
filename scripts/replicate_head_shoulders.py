@@ -102,6 +102,31 @@ broad_pit 4,437 symbols with data; signal days 2016-01-04 ~ 2026-10-08 (2,707). 
 Per year TOP 159 (2016) ~ 559 (2022), BOT 153 (2016) ~ 677 (2022): thin early (broad_pit starts 2016-01 and
 the 30-session pre-pattern window plus a 20 ~ 120-session pattern need history), otherwise even.
 
+Result (2026-11-20; registered 79ad294; 4,437 broad_pit symbols, 200 common-shift draws; threshold |t| >= 3.00,
+null median 1.46)
+------------------------------------------------------------------------------------------------------------
+**Bottoms replicate: a head-and-shoulders bottom breaking out above its neckline is followed by UNDERperformance
+on US stocks too (opposite to the textbook, same as A-shares). Tops do not reach the bar: negative but not
+significant, so "the top lags" is A-share-only by the registered rule.**
+    T1 top H10      -0.0149  t -1.74  64% of 42 quarters  halves -0.0020 / -0.0278   no direction  (A: -4.36 / -3.53)
+    T2 top H20      -0.0240  t -2.91  64% of 42           halves -0.0205 / -0.0276   no direction  (A: -4.41 / -4.19)
+    B1 bottom H10   -0.0364  t -4.56  76% of 42           halves -0.0488 / -0.0240   REPLICATES    (A: -3.47 / -7.52)
+    B2 bottom H20   -0.0341  t -3.87  69% of 42           halves -0.0456 / -0.0225   REPLICATES    (A: -4.51 / -8.48)
+Reported only (cannot overturn the above):
+- Residual (past 5/20/60-day control): tops -0.0102 (t -1.32) / -0.0166 (t -2.20); bottoms -0.0231 (t -2.95) /
+  -0.0176 (t -2.03). The bottom lag is partly short-term reversal, partly not -- as in A-shares.
+- Shape visible (no neckline needed): tops -0.0017 (t -0.22) / -0.0148 (t -2.18); bottoms -0.0126 (t -2.01) /
+  -0.0147 (t -2.81).
+- Neckline retest: tops -0.0203 (t -2.47) / -0.0276 (t -3.71); bottoms -0.0275 (t -3.90) / -0.0290 (t -3.90).
+- Top third by dollar volume: no direction for either (tops t -0.85 / -0.69, bottoms -0.99 / -0.29) -- the
+  effect lives in small / mid caps here (A-shares: large caps were worse).
+- S&P 500 members (TODAY's list): tops +0.0016 / +0.0139 (|t| < 0.9); bottoms +0.0123 (t +0.80) / +0.0415
+  (t +2.61). Survivorship-exposed (names whose breakouts worked grew into the index) and not evidence, but it
+  does mean nothing here says the bottom lag reaches large caps.
+Handling (decided in advance): bottoms replicate -> DSA's US rule (currently "patterns have no direction") could
+be sharpened for head-and-shoulders bottoms (user's call; note the effect is small/mid-cap). Tops no direction ->
+nothing changes; DSA already strips the A-share head-and-shoulders-top exception from US prompts.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_head_shoulders.py --count-only
