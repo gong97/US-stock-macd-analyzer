@@ -86,7 +86,14 @@ Decided in advance
 
 Smoke (--count-only; no returns read)
 -------------------------------------
-To be recorded after running; parameters are not changed by it unless an item has < 8 valid quarters (then "too few").
+Run 2026-11-21 after registering (7c4a7ee) on a fresh local build of us_data (sp500 + broad + broad_pit, built the
+same day; the release-upload and forward-archive steps of rebuild_qlib_data.ps1 were not run). Parameters unchanged.
+broad_pit 4,418 symbols; signal days 2016-01-04 ~ 2026-10-22 (2,717).
+    W  all              7,235 events (2,968 symbols), 43/43 valid quarters   (A-shares S1: 10,260)
+    WD with divergence  5,108 (2,586 symbols), 43/43 -- 71% of W             (A-shares: 76%)
+    WN without          2,127 (1,546 symbols), 43/43
+    S&P 500 (today's list) W / WD 1,019 / 717
+Per year W 269 (2016) ~ 1,136 (2022): thin in 2016 (broad_pit starts 2016-01 and B1 needs 60 sessions of history).
 
 Usage (qlib; run as a file)
 ---------------------------
