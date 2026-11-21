@@ -95,6 +95,25 @@ broad_pit 4,418 symbols; signal days 2016-01-04 ~ 2026-10-22 (2,717).
     S&P 500 (today's list) W / WD 1,019 / 717
 Per year W 269 (2016) ~ 1,136 (2022): thin in 2016 (broad_pit starts 2016-01 and B1 needs 60 sessions of history).
 
+Result (2026-11-21; registered 7c4a7ee; threshold |t| >= 2.81, null median 1.23, 200 draws)
+------------------------------------------------------------------------------------------
+**W replicates: the user's W-bottom breakout underperforms on US stocks too. The divergence subset replicates at
+H10 (D1), not at H20.** All four items negative, as in A-shares.
+    W1 all H10          -0.0251  t -3.47  67% of 43 quarters  halves -0.030 / -0.021   REPLICATES   (A: -3.08 / -4.50)
+    W2 all H20          -0.0188  t -2.84  72%                 halves -0.018 / -0.020   REPLICATES   (A: -2.58 / -4.72)
+    D1 divergence H10   -0.0223  t -2.82  67%                 halves -0.033 / -0.013   REPLICATES   (A: -2.48 / -3.42)
+    D2 divergence H20   -0.0109  t -1.72  67%                 halves -0.016 / -0.006   no direction (A: -2.00 / -3.74)
+(W2 and D1 clear the bar by 0.03 and 0.01.) Reported only:
+- Residual (past 5/20/60-day control): W -0.0184 (t -2.78) / -0.0099 (t -1.62); WD -0.0170 (t -2.25) / -0.0038 (t -0.66).
+  At H10 most of the lag survives the control here (A-shares: about half).
+- WN (no divergence): -0.0256 (t -2.88) / -0.0298 (t -3.15) -- at least as bad as WD; divergence does not rescue it.
+- Top third by dollar volume: no direction (t -0.62 / -0.28) -- the lag is a small/mid-cap effect, as with H&S bottoms.
+- S&P 500 (TODAY's list): +0.0143 (t +1.30) / +0.0232 (t +2.01). Survivorship-exposed; not evidence, but nothing
+  here says the lag reaches large caps.
+Handling (decided in advance): W replicates -> "a W-bottom breakout (the user's neckline) is not a buy point" holds
+in both markets, for small/mid caps; DSA's US rule already tags W bottoms "patterns have no direction" -- sharpening
+the wording is the user's call.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_user_w_bottom.py --selftest
