@@ -100,6 +100,17 @@ plus parity with the A-share functions on random data when the A-share repo sits
 high52_eval.prepare + breakout_flags on random panels with gaps, weekly_double_top_bottom_eval.weekly and
 events_week (bottoms).
 
+Smoke (--count-only, after registering bfd497a; no returns read; parameters unchanged by it)
+--------------------------------------------------------------------------------------------
+broad_pit 4,437 symbols loaded with full history from 2015-01-02; signal days 2016-01-04 ~ 2026-08-12 (2,667);
+99.3% of member-days have the close 250 rows back.
+    NH new 52-week high   65,203 events (3,790 symbols), 43/43 quarters with >= 5 event days, S&P 500 (today's) 14,903
+                          without February windows: H20 53,093 (43/43), H60 42,265 (43/43)
+                          per year 2,478 (2022) ~ 9,276 (2021)       (A-shares: S2 30,288, S1 43,681)
+    WB weekly double bottom  935 events (806 symbols), 41/43 quarters, S&P 500 (today's) 136
+                          per year 46 (2016) ~ 127 (2019)              (A-shares: S2 691, S1 1,979)
+WB is sparse (about 22 events a quarter), so its power is well below the A-share test's; all items have >= 8 quarters.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_high52_weekly.py --selftest
