@@ -1,0 +1,221 @@
+{
+ "null": {
+  "draws": 200,
+  "q975": 4.16,
+  "median": 2.05,
+  "threshold": 4.16
+ },
+ "items": {
+  "C1": {
+   "mean": -0.0193,
+   "t": -2.96,
+   "quarters": 42,
+   "share_same": 0.714,
+   "halves": [
+    -0.02,
+    -0.0187
+   ],
+   "event_days": 1592,
+   "events": 4425,
+   "has_direction": false,
+   "replicates": false
+  },
+  "C2": {
+   "mean": -0.0198,
+   "t": -3.05,
+   "quarters": 42,
+   "share_same": 0.619,
+   "halves": [
+    -0.0274,
+    -0.0123
+   ],
+   "event_days": 1589,
+   "events": 4425,
+   "has_direction": false,
+   "replicates": false
+  },
+  "A1": {
+   "mean": -0.0118,
+   "t": -1.86,
+   "quarters": 42,
+   "share_same": 0.619,
+   "halves": [
+    -0.0155,
+    -0.0081
+   ],
+   "event_days": 1644,
+   "events": 4293,
+   "has_direction": false,
+   "replicates": false
+  },
+  "A2": {
+   "mean": -0.0093,
+   "t": -1.4,
+   "quarters": 42,
+   "share_same": 0.643,
+   "halves": [
+    -0.0214,
+    0.0028
+   ],
+   "event_days": 1639,
+   "events": 4293,
+   "has_direction": false,
+   "replicates": false
+  }
+ },
+ "listed": {
+  "resid_ST_H10": {
+   "mean": -0.0107,
+   "t": -1.75,
+   "quarters": 42,
+   "share_same": 0.643,
+   "halves": [
+    -0.0068,
+    -0.0147
+   ],
+   "event_days": 1588,
+   "events": 4425
+  },
+  "top_third_dollar_volume_ST_H10": {
+   "mean": -0.0091,
+   "t": -0.9,
+   "quarters": 42,
+   "share_same": 0.571,
+   "halves": [
+    -0.0057,
+    -0.0126
+   ],
+   "event_days": 778,
+   "events": 1331
+  },
+  "sp500_today_ST_H10": {
+   "mean": 0.014,
+   "t": 0.8,
+   "quarters": 34,
+   "share_same": 0.588,
+   "halves": [
+    -0.0116,
+    0.0342
+   ],
+   "event_days": 387,
+   "events": 548
+  },
+  "resid_ST_H20": {
+   "mean": -0.01,
+   "t": -1.69,
+   "quarters": 42,
+   "share_same": 0.619,
+   "halves": [
+    -0.0129,
+    -0.007
+   ],
+   "event_days": 1586,
+   "events": 4425
+  },
+  "top_third_dollar_volume_ST_H20": {
+   "mean": 0.0021,
+   "t": 0.19,
+   "quarters": 42,
+   "share_same": 0.452,
+   "halves": [
+    0.008,
+    -0.0038
+   ],
+   "event_days": 778,
+   "events": 1331
+  },
+  "sp500_today_ST_H20": {
+   "mean": 0.0303,
+   "t": 1.65,
+   "quarters": 34,
+   "share_same": 0.676,
+   "halves": [
+    0.0122,
+    0.0447
+   ],
+   "event_days": 387,
+   "events": 548
+  },
+  "resid_AT_H10": {
+   "mean": -0.0024,
+   "t": -0.41,
+   "quarters": 42,
+   "share_same": 0.476,
+   "halves": [
+    -0.0033,
+    -0.0015
+   ],
+   "event_days": 1643,
+   "events": 4293
+  },
+  "top_third_dollar_volume_AT_H10": {
+   "mean": 0.0051,
+   "t": 0.62,
+   "quarters": 42,
+   "share_same": 0.476,
+   "halves": [
+    -0.0048,
+    0.015
+   ],
+   "event_days": 953,
+   "events": 1534
+  },
+  "sp500_today_AT_H10": {
+   "mean": 0.0267,
+   "t": 2.27,
+   "quarters": 42,
+   "share_same": 0.69,
+   "halves": [
+    0.0069,
+    0.0465
+   ],
+   "event_days": 593,
+   "events": 806
+  },
+  "resid_AT_H20": {
+   "mean": 0.0011,
+   "t": 0.19,
+   "quarters": 42,
+   "share_same": 0.5,
+   "halves": [
+    -0.0082,
+    0.0104
+   ],
+   "event_days": 1638,
+   "events": 4293
+  },
+  "top_third_dollar_volume_AT_H20": {
+   "mean": 0.0058,
+   "t": 0.66,
+   "quarters": 42,
+   "share_same": 0.5,
+   "halves": [
+    -0.0046,
+    0.0161
+   ],
+   "event_days": 953,
+   "events": 1534
+  },
+  "sp500_today_AT_H20": {
+   "mean": 0.0336,
+   "t": 3.04,
+   "quarters": 42,
+   "share_same": 0.762,
+   "halves": [
+    0.0246,
+    0.0427
+   ],
+   "event_days": 593,
+   "events": 806
+  }
+ },
+ "verdict": {
+  "symmetrical": "no direction (A-share-specific)",
+  "ascending": "no direction (A-share-specific)"
+ },
+ "events": {
+  "ST": 4425,
+  "AT": 4293
+ },
+ "overlap_AT_near_ST": 472
+}

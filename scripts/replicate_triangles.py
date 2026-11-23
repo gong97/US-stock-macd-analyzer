@@ -108,6 +108,26 @@ out and comes back has its sessions joined across the gap.
     AT with an ST event within 20 sessions: 472 (11%; A-shares S1 11%)
 Per year ST 171 (2016) ~ 590 (2021), AT 241 (2016) ~ 537 (2024). All four items have >= 8 valid quarters.
 
+Result (2026-11-22; registered 2b0f71b, smoke 1036e11; 200 common-shift draws; threshold |t| >= 4.16, null median 2.05
+-- triangle breakouts bunch in time, so the null is wide)
+--------------------------------------------------------------------------------------------------------------
+**Neither triangle replicates: both lean negative, but nothing reaches the bar, so by the registered rule the
+A-share "triangle breakouts underperform" is A-share-specific.**
+    C1 symmetrical H10   -0.0193  t -2.96  71% of 42 quarters  halves -0.0200 / -0.0187   no direction  (A: -6.87 / -6.51)
+    C2 symmetrical H20   -0.0198  t -3.05  62% of 42           halves -0.0274 / -0.0123   no direction  (A: -5.48 / -7.86)
+    A1 ascending H10     -0.0118  t -1.86  62% of 42           halves -0.0155 / -0.0081   no direction  (A: -5.73 / -5.37)
+    A2 ascending H20     -0.0093  t -1.40  64% of 42           halves -0.0214 / +0.0028   no direction  (A: -6.10 / -7.19)
+Size: symmetrical about 40% of the A-share effect, ascending about 20%.
+Reported only (cannot overturn the above):
+- Residual (past 5/20/60-day control): symmetrical -0.0107 (t -1.75) / -0.0100 (t -1.69); ascending -0.0024 (t -0.41)
+  / +0.0011 (t +0.19) -- what is left of the ascending lean is the prior run-up.
+- Top third by dollar volume: no direction (symmetrical t -0.90 / +0.19, ascending +0.62 / +0.66).
+- S&P 500 members (TODAY's list): symmetrical +0.0140 (t +0.80) / +0.0303 (t +1.65); ascending +0.0267 (t +2.27) /
+  +0.0336 (t +3.04). Survivorship-exposed (names whose breakouts worked grew into the index) and not evidence, but
+  nothing here says large-cap triangle breakouts lag.
+Handling (decided in advance): no direction -> A-share-specific; nothing changes in either repo. DSA's US rule keeps
+tagging triangles "patterns have no direction".
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_triangles.py --selftest
