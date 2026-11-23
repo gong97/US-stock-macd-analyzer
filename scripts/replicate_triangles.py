@@ -98,6 +98,16 @@ fires, a non-converging one does not), plus event-by-event parity with the A-sha
 (pennant_triangle_eval.triangle_one, flag_ascending_triangle_eval.asc_one) on random series when the A-share repo
 sits next to this one.
 
+Smoke (--count-only, after registering 2b0f71b; no returns read; parameters unchanged by it)
+--------------------------------------------------------------------------------------------
+broad_pit 4,437 symbols; signal days 2016-01-04 ~ 2026-10-08 (2,707). Data effectively start 2016-01-04: qlib returns
+only the broad_pit membership spans (same loader and limitation as replicate_head_shoulders), so a name that drops
+out and comes back has its sessions joined across the gap.
+    ST symmetrical   4,425 events (2,371 symbols), valid quarters 42/44, S&P 500 (today's list) 548   (A-shares S1: 7,145)
+    AT ascending     4,293 events (2,312 symbols), 42/43, S&P 500 806                                (A-shares S1: 5,291)
+    AT with an ST event within 20 sessions: 472 (11%; A-shares S1 11%)
+Per year ST 171 (2016) ~ 590 (2021), AT 241 (2016) ~ 537 (2024). All four items have >= 8 valid quarters.
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_triangles.py --selftest
