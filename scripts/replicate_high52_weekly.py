@@ -111,6 +111,28 @@ broad_pit 4,437 symbols loaded with full history from 2015-01-02; signal days 20
                           per year 46 (2016) ~ 127 (2019)              (A-shares: S2 691, S1 1,979)
 WB is sparse (about 22 events a quarter), so its power is well below the A-share test's; all items have >= 8 quarters.
 
+Result (2026-11-23; registered bfd497a, smoke 22b6cdd; 200 common-shift draws; threshold |t| >= 5.03, null median 2.91)
+---------------------------------------------------------------------------------------------------------------------
+**Neither replicates: by the registered rule both A-share results are A-share-specific.**
+    H1 new high H20 (no Feb)   -0.0041  t -0.69  61% of 43 quarters  halves -0.0125 / +0.0047   no direction  (A: -4.12 / -4.16)
+    H2 new high H60 (no Feb)   +0.0027  t +0.35  56% of 43           halves +0.0028 / +0.0025   no direction  (A: -3.35 / -3.47)
+    W2 weekly dbl bottom H60   -0.0433  t -2.88  68% of 41           halves -0.0514 / -0.0356   no direction  (A: -3.13 / -4.32)
+The null is wide (median 2.91). Probable reason (not checked): new-high flags shifted by a year or more still mark
+trending names, and US stocks trend (12-1 momentum), so the shifted sets carry real return spread. That costs power, but it does not matter for the
+new high: H1 / H2 are about 0 under any bar. The weekly double bottom leans the A-share way with a similar size
+(A-shares -0.063 ~ -0.072) on only 935 events; it fails the registered bar, so it is not a result.
+Reported only (cannot overturn the above):
+- New high, residual after 5/20/60-day returns: +0.0069 (t +1.82) / +0.0126 (t +2.31) -- once the run-up is netted
+  out, a new US 52-week high leans positive (the textbook / George-Hwang direction), the opposite of A-shares.
+  February windows kept: t -0.60 / +0.67. Without that day's top 10% by 5-day return: t +0.43 / +0.94.
+  Top third by dollar volume: t +0.20 / +0.61. S&P 500 (today's list): +0.0153 (t +1.84) / +0.0283 (t +2.37),
+  survivorship-exposed.
+- Weekly double bottom: residual -0.0243 (t -1.73); H20 -0.0307 (t -1.90); top third by dollar volume +0.0551
+  (t +1.85, 19 quarters) -- like the H&S and W bottoms here, any lag is in small / mid caps; S&P 500 only 5 quarters.
+Handling (decided in advance): no direction -> A-share-specific; nothing changes in either repo. DSA's US rule does
+not tag new highs (the generic "breakout" tag still applies to "breakout" wording) and keeps double bottoms under
+"patterns have no direction".
+
 Usage (qlib; run as a file)
 ---------------------------
     .venv/Scripts/python scripts/replicate_high52_weekly.py --selftest
