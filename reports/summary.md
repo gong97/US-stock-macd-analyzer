@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-24 00:49 | 21 ticker(s), latest report each
+Generated 2026-11-24 23:05 | 22 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -26,6 +26,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | TSM | Taiwan Semiconductor Manufacturing Company Limited | 2026-11-10 | $185 | $270 | $394 | $396.37 | -32% | Medium |
 | NFLX | Netflix, Inc. | 2026-11-13 | 27.12 | 40.17 | 57.65 | 62.31 | -35.5% | Medium |
 | AMD | Advanced Micro Devices, Inc. | 2026-11-09 | $192.53 | $319.56 | $491.28 | $508.58 | −37.2% | Medium |
+| COST | Costco Wholesale Corporation | 2026-11-24 | $319 | $662 | $918 | $1,091.71 | −39% | Medium |
 | AAPL | Apple Inc. | 2026-10-17 | $158.0 | $202.5 | $244.5 | $343.46 | −41.0% | Medium |
 
 > Research framework only, not investment advice. Each row reflects the report as of its valuation date and is not updated for later price moves.
