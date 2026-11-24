@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-20 21:06 | 20 ticker(s), latest report each
+Generated 2026-11-24 00:49 | 21 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -22,6 +22,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |
 | AVGO | Broadcom Inc. | 2026-11-06 | $168.49 | $226.97 | $374.60 | $292.44 | −22.4% | Medium |
 | AMZN | Amazon.com, Inc. | 2026-10-20 | $142.76 | $190.41 | $244.82 | $262.66 | -27.5% | Medium |
+| KO | The Coca-Cola Company | 2026-11-24 | $40.94 | $66.91 | $106.21 | $95.88 | -30.2% | Medium |
 | TSM | Taiwan Semiconductor Manufacturing Company Limited | 2026-11-10 | $185 | $270 | $394 | $396.37 | -32% | Medium |
 | NFLX | Netflix, Inc. | 2026-11-13 | 27.12 | 40.17 | 57.65 | 62.31 | -35.5% | Medium |
 | AMD | Advanced Micro Devices, Inc. | 2026-11-09 | $192.53 | $319.56 | $491.28 | $508.58 | −37.2% | Medium |

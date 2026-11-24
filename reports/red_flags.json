@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-20T21:06:02+00:00",
+ "generated_at": "2026-11-24T00:49:51+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -175,6 +175,19 @@
     "CEO succession — Jamie Dimon's eventual transition remains one of the most closely watched single-name governance risks in US large-cap financials; any disorderly transition could compress the multipl…",
     "The Q3 2026 securities-loss item ($658M pretax) is a reminder that the large available-for-sale/held-to-maturity securities book in the Corporate segment can generate mark-to-market volatility.",
     "Continued elevated CIB (markets/banking) revenue is partly cyclical; a normalization in trading and underwriting activity would pressure the segment that drove most of the YoY earnings growth in Q3 20…"
+   ]
+  },
+  "KO": {
+   "date": "2026-11-24",
+   "name": "The Coca-Cola Company",
+   "confidence": "Medium",
+   "report": "reports/2026/11/KO_20261124.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Recurring brand-impairment risk: BODYARMOR has now taken two non-cash write-downs ($760M FY2023, $960M Q4 2025) on slower category growth; goodwill is 53% of equity, leaving room for further impairmen…",
+    "Guidance-dependent re-rating: FY2026 guidance (≥5% organic growth, ≥11% comparable EPS growth, ≥$13B FCF) is materially better than FY2025's reported pace; a miss against this raised bar, after two up…",
+    "Unresolved free-cash-flow data conflict (§2): if the snapshot's $4.3B TTM FCF proves closer to reality than the ~$13B guided figure, dividend coverage and buyback capacity would be considerably tighte…"
    ]
   },
   "MA": {
