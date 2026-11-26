@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-25 22:30 | 22 ticker(s), latest report each
+Generated 2026-11-26 22:21 | 22 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -17,7 +17,7 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | PG | The Procter & Gamble Company | 2026-11-20 | $101.44 | $150.79 | $220.77 | $169.26 | -10.9% | Medium |
 | MA | Mastercard Incorporated | 2026-11-17 | $324 | $522 | $775 | $645.73 | ≈ −19% | Medium |
 | V | Visa Inc. | 2026-11-16 | $247.37 | $344.72 | $472.71 | $426.46 | -19.2% | Medium |
-| MSFT | Microsoft Corporation | 2026-10-19 | $325 | $420 | $541 | $534.34 | −21.4% | Medium |
+| MSFT | Microsoft Corporation | 2026-11-26 | $271.39 | $383.73 | $535.64 | $489.93 | -21.7% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
 | GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |
 | AVGO | Broadcom Inc. | 2026-11-06 | $168.49 | $226.97 | $374.60 | $292.44 | −22.4% | Medium |
