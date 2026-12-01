@@ -1,6 +1,6 @@
 # Valuation Summary
 
-Generated 2026-11-27 22:01 | 22 ticker(s), latest report each
+Generated 2026-12-01 03:53 | 22 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
@@ -20,8 +20,8 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | AMZN | Amazon.com, Inc. | 2026-11-27 | $164 | $199 | $240 | $254.12 | -21.7% | Medium |
 | MSFT | Microsoft Corporation | 2026-11-26 | $271.39 | $383.73 | $535.64 | $489.93 | -21.7% | Medium |
 | NVDA | NVIDIA Corporation | 2026-10-23 | $101.31 | $164.80 | $244.78 | $211.95 | −22.2% | Medium |
-| GOOGL | Alphabet Inc. | 2026-10-21 | $175.61 | $259.48 | $363.95 | $334.37 | −22.4% | Medium |
 | AVGO | Broadcom Inc. | 2026-11-06 | $168.49 | $226.97 | $374.60 | $292.44 | −22.4% | Medium |
+| GOOGL | Alphabet Inc. | 2026-12-01 | $176.16 | $215.73 | $283.03 | $295.16 | -26.9% | Medium |
 | KO | The Coca-Cola Company | 2026-11-24 | $40.94 | $66.91 | $106.21 | $95.88 | -30.2% | Medium |
 | TSM | Taiwan Semiconductor Manufacturing Company Limited | 2026-11-10 | $185 | $270 | $394 | $396.37 | -32% | Medium |
 | NFLX | Netflix, Inc. | 2026-11-13 | 27.12 | 40.17 | 57.65 | 62.31 | -35.5% | Medium |
