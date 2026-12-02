@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-01T03:53:04+00:00",
+ "generated_at": "2026-12-02T11:51:26+00:00",
  "source": "US-stock-macd-analyzer reports/ (Claude valuation reports: quality flags and company risks)",
  "kind_notes": {
   "major": "Governance / accounting events (not backtested; treated as material by convention)",
@@ -220,6 +220,20 @@
     "Regulatory fee compression: Even under the proposed settlement, issuer interchange would fall only ~0.1 percentage point for five years — a small direct hit, but it establishes a precedent that regula…",
     "Margin-expansion execution risk: The DCF's bull case depends on VAS mix continuing to outgrow the network segment (23% vs. 12% growth in 2025); any deceleration in cyber/data-analytics demand would co…",
     "Dilution: Minimal — SBC is only 1.8% of revenue, and net share count is shrinking via buybacks, not growing."
+   ]
+  },
+  "META": {
+   "date": "2026-12-02",
+   "name": "Meta Platforms, Inc.",
+   "confidence": "Medium",
+   "report": "reports/2026/12/META_20261202.md",
+   "flags": [],
+   "flag_kinds": [],
+   "company_risks": [
+    "Capex execution risk: $135–145B of FY2026 capex is a bet that AI infrastructure converts into either ad-targeting efficiency gains or new revenue lines (Meta AI, business messaging); a disappointing r…",
+    "Reality Labs: guided losses of $18–19B in 2026, ~$15B in 2027, with no clear profitability path disclosed.",
+    "Legal/regulatory overhang: $9.89B Q3 2026 settlement charge, a reported $25B New Mexico penalty reserve, and $11.6B/$8.3B of current/non-current legal accruals; litigation risk around teen safety is n…",
+    "Off-balance-sheet leverage: the Blue Owl/Hyperion JV (Meta 20% owner, 16-year residual value guarantee) and ~$355.7B of leases not yet commenced represent contingent, mostly off-balance-sheet exposure…"
    ]
   },
   "MSFT": {
