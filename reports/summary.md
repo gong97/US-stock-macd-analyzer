@@ -1,12 +1,11 @@
 # Valuation Summary
 
-Generated 2026-12-03 15:57 | 23 ticker(s), latest report each
+Generated 2026-12-04 21:35 | 23 ticker(s), latest report each
 
 Sorted by implied upside, most undervalued first. Entries with no parseable upside sort last.
 
 | Ticker | Company | Date | Bear | Base | Bull | Price | Implied upside | Confidence |
 |---|---|---|---:|---:|---:|---:|---:|---|
-| TSLA | Tesla, Inc. | 2026-11-02 | $16.80 | $21.48 | $49.15 | $403.82 | (94.7%) | Medium |
 | BF-B | Brown-Forman Corporation | 2026-11-05 | $27.14 | $38.68 | $54.80 | $30.89 | +25.2% | Medium |
 | ADBE | Adobe Inc. | 2026-11-12 | $200.30 | $292.97 | $408.83 | $238.66 | +22.8% | Medium |
 | UNH | UnitedHealth Group Incorporated | 2026-11-18 | $213 | $341 | $516 | $349.91 | −2.6% | Medium |
@@ -29,5 +28,6 @@ Sorted by implied upside, most undervalued first. Entries with no parseable upsi
 | AMD | Advanced Micro Devices, Inc. | 2026-11-09 | $192.53 | $319.56 | $491.28 | $508.58 | −37.2% | Medium |
 | COST | Costco Wholesale Corporation | 2026-11-24 | $319 | $662 | $918 | $1,091.71 | −39% | Medium |
 | AAPL | Apple Inc. | 2026-11-25 | $140 | $185 | $257 | $355.58 | -48% | Medium |
+| TSLA | Tesla, Inc. | 2026-12-04 | $12.79 | $17.02 | $24.78 | $410.65 | -95.9% | Low |
 
 > Research framework only, not investment advice. Each row reflects the report as of its valuation date and is not updated for later price moves.
