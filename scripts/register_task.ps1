@@ -112,8 +112,12 @@ if ($Daily) {
     $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $DayOfWeek -At $Time
 }
 
+# WakeToRun since 2026-12-04: four Saturdays in a row (11-14 to 11-28) the run
+# either started late on catch-up or stopped mid-download with no closing log
+# line, most likely the machine sleeping; the data sat at 2026-11-06.
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
+    -WakeToRun `
     -DontStopOnIdleEnd `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 120) `
     -MultipleInstances IgnoreNew `
